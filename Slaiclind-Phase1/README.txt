@@ -1,6 +1,6 @@
 SLAICLIND | PHASE 1 | v0.1.0
 ============================
-A local, single-player corporate investigation prototype.
+A local, single-player corporate investigation prototype. (NO THIS IS A SNACKY SNARPY EVIL SIM I WANT IT THE PLAYER BE SUPER HECKIN UNWHOLESOME AND EVIL O ALGO THE COMPUTER THE PLAYER IS AGAINTS IT SUPPOSED TO BE THE "corporate investigation" TEAM NOT THE PLAYER WE ARE SUPPOSED TO BE EVIL!!!!) *Whips*
 
 BAZZITE INSTALLATION
 1. Extract this ZIP using your file manager. Open a terminal in the
