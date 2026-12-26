@@ -2,7 +2,10 @@ extends RefCounted
 
 const Generator = preload("population/generator.gd")
 const Validator = preload("population/validator.gd")
-const SAVE_VERSION := 2
+const Layout = preload("layout.gd")
+const SAVE_VERSION := 3
+## Where the player stands just inside the front door.
+const INDOOR_ENTRY := Vector3(1.8, 0, 2.2)
 const MAX_SAVE_BYTES := 8 * 1024 * 1024
 const SLOT = "user://residence.save"
 const HOME_DIR = "/home/ash"
@@ -14,6 +17,9 @@ var seconds := 22.0 * 3600
 var rate := 60.0
 var paused := false
 var location := Vector3(0, 0, -1.25)
+## "residence" or "outside". location is relative to that space.
+var area := "residence"
+var _layout: Dictionary = {}
 ## Authoritative hidden world (see population/). Never show it to the player directly.
 var registry: Dictionary = {}
 ## Save format of the last successful load; 0 if this world was not loaded.
@@ -36,6 +42,21 @@ func ensure_world(population := Generator.DEFAULT_POPULATION) -> bool:
 			return false
 		registry = candidate
 	return true
+
+## Physical positions of the registry's properties (derived, cached, not saved).
+func layout() -> Dictionary:
+	if _layout.is_empty() and ensure_world():
+		_layout = Layout.build(registry)
+	return _layout
+
+func go_outside():
+	var plan := layout()
+	area = "outside"
+	location = plan.buildings[plan.home].spawn
+
+func go_home():
+	area = "residence"
+	location = INDOOR_ENTRY
 
 func advance(delta: float):
 	if not paused and delta > 0:
@@ -99,7 +120,7 @@ func command(line: String) -> String:
 func snapshot() -> Dictionary:
 	ensure_world()
 	return {"version":SAVE_VERSION, "seed":world_seed, "player":identity, "device":device,
-		"files":files, "seconds":seconds, "position":[location.x, location.y, location.z],
+		"files":files, "seconds":seconds, "area":area, "position":[location.x, location.y, location.z],
 		"world":registry}
 
 func save_slot(path := SLOT) -> bool:
@@ -123,9 +144,10 @@ func save_slot(path := SLOT) -> bool:
 func _protect(path: String) -> bool:
 	var old = get_script().new(0)
 	if old.load_slot(path):
-		# A Phase 2.1 save is also kept permanently, apart from the rolling backup.
-		if old.loaded_version == 1 and not FileAccess.file_exists(path + ".v1.bak") \
-				and DirAccess.copy_absolute(path, path + ".v1.bak") != OK:
+		# An older-format save is also kept permanently, apart from the rolling backup.
+		var keep := "%s.v%d.bak" % [path, old.loaded_version]
+		if old.loaded_version < SAVE_VERSION and not FileAccess.file_exists(keep) \
+				and DirAccess.copy_absolute(path, keep) != OK:
 			return false
 		return DirAccess.copy_absolute(path, path + ".bak") == OK
 	# Damaged or newer-format file: never destroy it, keep a numbered copy.
@@ -168,7 +190,7 @@ func load_slot(path := SLOT) -> bool:
 	if parser.parse(file.get_as_text()) != OK:
 		return false
 	var data = parser.data
-	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0]:
+	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0]:
 		return false
 	var key = data.get("seed")
 	var elapsed = data.get("seconds")
@@ -179,7 +201,14 @@ func load_slot(path := SLOT) -> bool:
 		return false
 	if not pos is Array or pos.size() != 3 or not pos.all(numeric):
 		return false
-	if abs(pos[0]) > 3.8 or abs(pos[2]) > 2.8 or abs(pos[1]) > 0.1:
+	# Versions 1 and 2 could only be saved indoors.
+	var where = data.get("area") if data.version == 3 else "residence"
+	if not where is String or where not in ["residence", "outside"]:
+		return false
+	if where == "residence":
+		if abs(pos[0]) > 3.8 or abs(pos[2]) > 2.8 or abs(pos[1]) > 0.1:
+			return false
+	elif pos.any(func(v): return abs(v) > 1e5):
 		return false
 	var laptop = data.get("device")
 	if not laptop is Dictionary or not laptop.get("cwd") is String:
@@ -207,9 +236,14 @@ func load_slot(path := SLOT) -> bool:
 			return false
 		loaded = stored
 	_init(int(key))
+	_layout = {}
 	registry = loaded
 	loaded_version = int(data.version)
 	device.cwd = laptop.cwd
 	seconds = elapsed
+	area = where
 	location = Vector3(pos[0], pos[1], pos[2])
+	# If the spot is no longer clear (layout changes), start at the front door.
+	if area == "outside" and not Layout.walkable(layout(), location):
+		go_outside()
 	return true

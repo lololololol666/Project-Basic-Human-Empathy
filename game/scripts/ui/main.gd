@@ -2,8 +2,11 @@ extends Node3D
 
 const World = preload("../sim/world.gd")
 const Room = preload("../room.gd")
+const Outside = preload("../outside.gd")
 var sim := World.new(0)
 var room := Room.new()
+var outside: Node3D
+var outside_world: RefCounted
 var actor := CharacterBody3D.new()
 var eye := Camera3D.new()
 var ray := RayCast3D.new()
@@ -35,10 +38,85 @@ func _ready():
 	menu()
 
 func reset_pose():
+	show_area()
+	face(0, -0.34 if sim.area == "residence" else 0.0)
+
+func face(yaw: float, pitch: float):
 	actor.position = sim.location
-	actor.rotation.y = 0
-	eye.rotation.x = -0.34
-	room.illuminate(sim.seconds)
+	actor.velocity = Vector3.ZERO
+	actor.rotation.y = yaw
+	eye.rotation.x = pitch
+	actor.reset_physics_interpolation()
+	ray.force_raycast_update()
+
+## Only the space the player is in is in the scene tree.
+func show_area():
+	if outside and outside_world != sim:
+		if outside.is_inside_tree():
+			remove_child(outside)
+		outside.free()
+		outside = null
+	if sim.area == "outside":
+		if not outside:
+			outside = Outside.new(sim.layout())
+			outside_world = sim
+		if room.is_inside_tree():
+			remove_child(room)
+		if not outside.is_inside_tree():
+			add_child(outside)
+		outside.illuminate(sim.seconds)
+	else:
+		if outside and outside.is_inside_tree():
+			remove_child(outside)
+		if not room.is_inside_tree():
+			add_child(room)
+		room.illuminate(sim.seconds)
+
+func leave():
+	sim.go_outside()
+	show_area()
+	# Look down the street rather than at the boundary wall.
+	face(PI, 0.0)
+
+func enter():
+	sim.go_home()
+	show_area()
+	face(0, 0.0)
+
+## What the player is looking at: "laptop", "exit", "home", "locked" or "".
+func focus() -> String:
+	var target := ray.get_collider()
+	if target == null:
+		return ""
+	if sim.area == "residence":
+		return "laptop" if target == room.laptop else ("exit" if target == room.door else "")
+	if not target.has_meta("property_id"):
+		return ""
+	return "home" if target.get_meta("property_id") == sim.layout().home else "locked"
+
+func prompt_text() -> String:
+	match focus():
+		"laptop": return "[E]   Tier 1 laptop"
+		"exit": return "[E]   Go outside"
+		"home": return "[E]   Go home"
+		"locked":
+			# A street address is public; who lives or works there is not.
+			var id: String = ray.get_collider().get_meta("property_id")
+			return sim.layout().buildings[id].address + "   -   Locked"
+	return ""
+
+func interact():
+	match focus():
+		"laptop": desktop()
+		"exit": leave()
+		"home": enter()
+
+func _notification(what):
+	# A space that is detached from the tree is not freed automatically.
+	if what == NOTIFICATION_PREDELETE:
+		for space in [room, outside]:
+			if is_instance_valid(space) and not space.is_inside_tree():
+				space.free()
 
 func screen(next: String):
 	for child in hud.get_children():
@@ -106,7 +184,8 @@ func load_menu():
 	var preview := World.new(0)
 	label(box,"Load Game",26)
 	if preview.load_slot():
-		button(box,"Residence    /    " + preview.clock(),func(): start(true))
+		var place := "Residence" if preview.area == "residence" else "Outside"
+		button(box,place + "    /    " + preview.clock(),func(): start(true))
 	else:
 		label(box,"Save unavailable")
 	button(box,"Back",menu)
@@ -161,7 +240,10 @@ func _physics_process(delta):
 	sim.advance(delta)
 	if sim.paused:
 		return
-	room.illuminate(sim.seconds)
+	if sim.area == "outside":
+		outside.illuminate(sim.seconds)
+	else:
+		room.illuminate(sim.seconds)
 	if mode == "desktop":
 		clock_label.text = sim.clock()
 		return
@@ -170,8 +252,12 @@ func _physics_process(delta):
 	actor.velocity = actor.basis * Vector3(x,0,z).normalized() * 2.7
 	actor.velocity.y = -1
 	actor.move_and_slide()
+	# Safety net: never let a fall become permanent.
+	if actor.position.y < -5:
+		sim.go_outside() if sim.area == "outside" else sim.go_home()
+		face(actor.rotation.y, 0.0)
 	sim.location = actor.position
-	prompt.text = "[E]   Tier 1 laptop" if ray.get_collider() == room.laptop else ""
+	prompt.text = prompt_text()
 
 func _input(event):
 	if event is InputEventMouseMotion and mode == "walk":
@@ -186,8 +272,8 @@ func _input(event):
 			"settings": menu(settings_from_pause)
 			"load": menu()
 		get_viewport().set_input_as_handled()
-	elif mode == "walk" and event.physical_keycode == KEY_E and ray.get_collider() == room.laptop:
-		desktop()
+	elif mode == "walk" and event.physical_keycode == KEY_E:
+		interact()
 
 func desktop(app := ""):
 	screen("desktop")

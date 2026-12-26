@@ -11,7 +11,7 @@ Phase 2.1 establishes the Godot foundation. The owner verified launch, saving, t
 5. Money ledger, basic expenses, observable events and rule-based NPC schedules.
 Gate: playable offline vertical slice, reproducible generation, save/load, no hidden-state leaks, owner playtest. No mandatory VMs.
 
-Phase 2.2A-2.2C (world data, validation, persistence) is implemented and headless-tested; owner playtest pending. It covers only the data part of item 3: the fictional internet is not started. 2.2D (physical rendering) and 2.2E (generation progress screen) are pending.
+Phase 2.2A-2.2C (world data, validation, persistence) is implemented and headless-tested; owner playtest pending. It covers only the data part of item 3: the fictional internet is not started. 2.2D (physical world) is implemented; owner playtest pending. 2.2E (generation progress screen) is pending.
 
 ## Phase 3: computer depth
 Fictional target discovery, service index, permissions, vulnerabilities, scanning, bounded exploitation puzzles, encryption, wireless simulation, device tiers, underground markets and useful guidance. Gate: multiple meaningful approaches, no real network or host access, tested permissions and progression.

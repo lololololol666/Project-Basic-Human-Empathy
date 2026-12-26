@@ -2,6 +2,7 @@ extends Node3D
 
 var window_light: OmniLight3D
 var laptop: StaticBody3D
+var door: StaticBody3D
 
 func block(at: Vector3, size: Vector3, tint: String, solid := true, glow := false):
 	var body := StaticBody3D.new()
@@ -59,7 +60,7 @@ func _ready():
 	block(Vector3(3.42,0.59,-2.1),Vector3(0.85,1.18,1.25),wood)
 	for i in 3:
 		block(Vector3(2.98,0.23+i*0.36,-2.1),Vector3(0.07,0.06,0.35),steel)
-	block(Vector3(1.8,1.12,2.84),Vector3(1.15,2.24,0.1),wood)
+	door = block(Vector3(1.8,1.12,2.84),Vector3(1.15,2.24,0.1),wood)
 	block(Vector3(1.38,1,2.73),Vector3(0.15,0.08,0.13),"dda663")
 	block(Vector3(-3.86,1.8,-1.45),Vector3(0.05,1.55,2.2),"173057",false,true)
 	for i in 5:

@@ -2,6 +2,7 @@ extends SceneTree
 
 const World = preload("../scripts/sim/world.gd")
 const WorldChecks = preload("world_checks.gd")
+const PhysicalChecks = preload("physical_checks.gd")
 const TEST_SLOT = "user://phase21-test.save"
 var failures := 0
 
@@ -79,5 +80,6 @@ func run():
 	game.load_menu()
 	game._input(escape)
 	check(game.mode == "menu", "load escape returns to menu")
+	await PhysicalChecks.run(check, self, game)
 	print("Failures: ",failures)
 	quit(int(failures > 0))

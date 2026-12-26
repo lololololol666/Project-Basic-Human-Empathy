@@ -11,7 +11,7 @@ then press **F5**. On Bazzite, from the repository folder, run this command.
 flatpak run org.godotengine.Godot --path game
 ```
 
-1. Select **New Game**. Move with WASD and look with the mouse. Check collisions against the desk, bed and walls. The door and window are scenery.
+1. Select **New Game**. Move with WASD and look with the mouse. Check collisions against the desk, bed and walls. The window is scenery; the front door leads outside.
 2. Aim at the laptop screen from nearby and press **E**. Open **Applications** or use the taskbar. In Terminal try `help`, `cat readme`, `cd notes`, `ls`, then `cat drop`. Compare with Files. Use `exit` to close Terminal.
 3. Watch the taskbar clock advance. **Esc** leaves the laptop. Press **Esc** again to pause, then **Save Game**. Return to Main Menu and choose **Continue** or select the residence in **Load Game**. Check position, clock and terminal folder.
 4. Check mouse capture, sensitivity, fullscreen, text readability and frame rate on your hardware. Look for brighter window light near dawn, about eight minutes after starting.
@@ -21,7 +21,9 @@ flatpak run org.godotengine.Godot --path game
 - `game/project.godot` launches `main.tscn` with the Compatibility renderer. All room geometry and lighting are built locally in `scripts/room.gd`. No asset downloads or services are needed.
 - `scripts/ui/main.gd` handles menus, input, movement and the single-window desktop. Settings last for this session. Master volume controls the audio bus but this build has no sound content.
 - `scripts/sim/world.gd` holds the seeded operator and device IDs, read-only virtual files, commands and clock. Adjust `rate` there to change the default 60 simulated seconds per real second. Physics updates advance time while walking and using the laptop.
-- One manual save replaces the previous slot in Godot application data (`user://residence.save`, JSON version 2, including the generated world; see WORLD.md). Save before returning to the menu. View direction and open windows reset. Missing or invalid saves disable loading.
+- One manual save replaces the previous slot in Godot application data (`user://residence.save`, JSON version 3, including the generated world and whether you are indoors; see WORLD.md). Save before returning to the menu. View direction and open windows reset. Missing or invalid saves disable loading.
+- Phase 2.2D adds an outdoor neighbourhood. Look at your front door and press **E** to leave; press **E** on the tan door to return. Other doors are locked.
+- Run the current suite with `--quit-after 3000` (not 120, which would stop it early).
 - Phase 2.2 added world generation; the current suite prints every check and must end with `Failures: 0` with no `SCRIPT ERROR` lines.
 - For Phase 2.1, Godot 4.8 Stable Flatpak passed a five-frame headless launch and 18 checks covering generation, clock, pause, virtual commands, invalid input, persistence, startup, laptop reach and app opening. Run from the repository root with `flatpak run org.godotengine.Godot --headless --path game --script res://tests/run.gd --quit-after 120` and look for `Failures: 0`. Tests use a separate temporary slot.
 - The owner verified launch, saving, terminal commands and fullscreen. Performance, Windows and Linux/Windows exports remain unverified. No export presets are included.

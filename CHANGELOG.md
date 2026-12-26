@@ -2,6 +2,10 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+### Added (Phase 2.2D)
+- Explorable flat neighbourhood built from registry properties; working front door; layout, collision, transition and persistence tests.
+### Changed
+- Save format 3 records indoors/outdoors. Version 1 and 2 saves migrate; originals kept. Validator now limits plot coordinates to the street grid.
 ### Added (Phase 2.2A-2.2C)
 - Seeded persistent world: people, one corporation, properties, devices, accounts, relationships, records and schedules, with validation, developer tools and tests (WORLD.md).
 ### Changed

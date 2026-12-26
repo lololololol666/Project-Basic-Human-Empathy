@@ -20,7 +20,7 @@ Presentation (3D scenes, OS UI, audio) sends typed commands to authoritative sim
 - UI: desktop windows, terminal, browser, mail, file explorer, settings and accessible alerts; no hidden-state leakage.
 
 ## Implemented: world foundation
-See WORLD.md for the schema, generation stages, seed rules, persistence and validation.
+See WORLD.md for the schema, generation stages, seed rules, persistence, validation and the physical layout.
 
 ## Proposed layout
 game/project.godot, game/scenes/, game/scripts/sim/, game/scripts/ui/, game/scripts/ai/, game/data/, game/tests/, docs/. Keep assets licensed and document provenance.
