@@ -2,11 +2,14 @@ extends SceneTree
 
 const World = preload("../scripts/sim/world.gd")
 const WorldChecks = preload("world_checks.gd")
+const Computers = preload("computer_checks.gd")
 const PhysicalChecks = preload("physical_checks.gd")
 const TEST_SLOT = "user://phase21-test.save"
 var failures := 0
+var total := 0
 
 func check(ok: bool, title: String):
+	total += 1
 	print("PASS " if ok else "FAIL ",title)
 	if not ok:
 		failures += 1
@@ -50,6 +53,7 @@ func run():
 	DirAccess.remove_absolute(TEST_SLOT)
 	check(not copy.load_slot(TEST_SLOT), "missing save")
 	WorldChecks.run(check)
+	Computers.run(check)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	check(game.mode == "menu","startup")
@@ -80,6 +84,8 @@ func run():
 	game.load_menu()
 	game._input(escape)
 	check(game.mode == "menu", "load escape returns to menu")
+	await Computers.desktop(game,self,check)
 	await PhysicalChecks.run(check, self, game)
+	print("Checks: ",total)
 	print("Failures: ",failures)
 	quit(int(failures > 0))

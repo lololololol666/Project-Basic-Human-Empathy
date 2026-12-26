@@ -1,5 +1,5 @@
 # Architecture
-Phase 2.1 implements the subset described in README.md. Remaining systems are proposals. GAME_DESIGN.md governs experience.
+README.md describes the implemented subset. Remaining systems are proposals. GAME_DESIGN.md governs experience.
 
 ## Runtime
 The official PBHE foundation is the offline Godot 4.8 Stable project in game/, using GDScript and the Compatibility renderer. Linux and Windows exports remain validation targets.
@@ -21,6 +21,9 @@ Presentation (3D scenes, OS UI, audio) sends typed commands to authoritative sim
 
 ## Implemented: world foundation
 See WORLD.md for the schema, generation stages, seed rules, persistence, validation and the physical layout.
+
+## Computer simulation
+See [COMPUTER.md](COMPUTER.md) for the registry-backed sessions, mutable virtual files, command handlers, window manager and v4 save contract.
 
 ## Proposed layout
 game/project.godot, game/scenes/, game/scripts/sim/, game/scripts/ui/, game/scripts/ai/, game/data/, game/tests/, docs/. Keep assets licensed and document provenance.

@@ -14,9 +14,9 @@ var hud := CanvasLayer.new()
 var mode := ""
 var sensitivity := 0.0025
 var prompt: Label
-var clock_label: Label
-var history := "Type help for local commands."
-var folder := "/home/ash"
+const Desktop = preload("desktop.gd")
+var desk
+var running := false
 var settings_from_pause := false
 
 func _ready():
@@ -112,6 +112,8 @@ func interact():
 		"home": enter()
 
 func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		running = false
 	# A space that is detached from the tree is not freed automatically.
 	if what == NOTIFICATION_PREDELETE:
 		for space in [room, outside]:
@@ -119,6 +121,10 @@ func _notification(what):
 				space.free()
 
 func screen(next: String):
+	if mode=="desktop":
+		desk.shutdown()
+		desk = null
+	running = false
 	for child in hud.get_children():
 		hud.remove_child(child)
 		child.queue_free()
@@ -199,8 +205,6 @@ func start(restore: bool):
 		menu(false,"Could not create the world.")
 		return
 	sim = next
-	folder = sim.device.cwd
-	history = "Type help for local commands."
 	reset_pose()
 	walk()
 
@@ -245,11 +249,11 @@ func _physics_process(delta):
 	else:
 		room.illuminate(sim.seconds)
 	if mode == "desktop":
-		clock_label.text = sim.clock()
+		desk.tick()
 		return
 	var x := int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
 	var z := int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
-	actor.velocity = actor.basis * Vector3(x,0,z).normalized() * 2.7
+	actor.velocity = actor.basis * Vector3(x,0,z).normalized() * (5.8 if running else 3.3)
 	actor.velocity.y = -1
 	actor.move_and_slide()
 	# Safety net: never let a fall become permanent.
@@ -260,6 +264,12 @@ func _physics_process(delta):
 	prompt.text = prompt_text()
 
 func _input(event):
+	if event is InputEventKey and event.physical_keycode==KEY_SHIFT and event.location!=KEY_LOCATION_RIGHT:
+		running = mode=="walk" and event.pressed
+	if mode=="desktop" and event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		desk.request_exit(walk)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion and mode == "walk":
 		actor.rotate_y(-event.relative.x * sensitivity)
 		eye.rotation.x = clampf(eye.rotation.x-event.relative.y*sensitivity,-1.45,1.45)
@@ -276,68 +286,10 @@ func _input(event):
 		interact()
 
 func desktop(app := ""):
-	screen("desktop")
-	var desk := panel(Vector2.ZERO,Vector2(1152,648),"102731")
-	label(desk,"REED   /   LOCAL",24,"89ffdc")
-	label(desk,sim.device.hostname + "    •    Tier 1",16)
-	label(desk,"Esc   Disconnect",16)
-	var bar := HBoxContainer.new()
-	panel(Vector2(0,584),Vector2(1152,64),"080f16").add_child(bar)
-	button(bar,"Applications",func(): desktop("Launcher"))
-	button(bar,">_   Terminal",func(): desktop("Terminal"))
-	button(bar,"Files",func(): desktop("Files"))
-	var space := Control.new()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(space)
-	clock_label = label(bar,sim.clock(),18,"89ffdc")
-	if app == "":
-		return
-	var box := panel(Vector2(233,60),Vector2(826,472))
-	var header := HBoxContainer.new()
-	box.add_child(header)
-	label(header,app,22,"89ffdc").size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button(header,"Close",desktop)
-	match app:
-		"Launcher":
-			for title in ["Terminal","Files","Settings"]:
-				button(box,title,desktop.bind(title))
-		"Terminal":
-			var output := RichTextLabel.new()
-			output.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			output.scroll_following = true
-			output.text = history
-			box.add_child(output)
-			var field := LineEdit.new()
-			field.max_length = 256
-			field.placeholder_text = sim.device.cwd + "  $"
-			box.add_child(field)
-			field.grab_focus()
-			field.text_submitted.connect(func(line):
-				var reply := sim.command(line)
-				match line.strip_edges():
-					"exit": desktop()
-					"clear": history = ""
-					_: history = (history + "\n$ " + line + "\n" + reply).right(8192)
-				output.text = history
-				field.clear()
-				field.placeholder_text = sim.device.cwd + "  $"
-			)
-		"Files":
-			label(box,folder)
-			var preview := label(box,"")
-			preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			if folder != "/":
-				button(box,"..",func():
-					folder = folder.get_base_dir()
-					desktop("Files")
-				)
-			for entry in sim.entries(folder):
-				var path := folder.path_join(entry.trim_suffix("/"))
-				button(box,entry,func():
-					if entry.ends_with("/"):
-						folder = path
-						desktop("Files")
-					else:
-						preview.text = sim.command("cat " + path)
-				)
-		"Settings": options(box)
+	if mode != "desktop":
+		screen("desktop")
+		desk = Desktop.new()
+		hud.add_child(desk)
+		desk.setup(sim)
+	if app != "":
+		desk.launch(app)

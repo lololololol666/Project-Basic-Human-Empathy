@@ -3,7 +3,8 @@ extends RefCounted
 const Generator = preload("population/generator.gd")
 const Validator = preload("population/validator.gd")
 const Layout = preload("layout.gd")
-const SAVE_VERSION := 3
+const Computer = preload("computer.gd")
+const SAVE_VERSION := 4
 ## Where the player stands just inside the front door.
 const INDOOR_ENTRY := Vector3(1.8, 0, 2.2)
 const MAX_SAVE_BYTES := 8 * 1024 * 1024
@@ -12,7 +13,7 @@ const HOME_DIR = "/home/ash"
 var world_seed: int
 var identity: Dictionary
 var device: Dictionary
-var files: Dictionary
+var machines := {}
 var seconds := 22.0 * 3600
 var rate := 60.0
 var paused := false
@@ -30,10 +31,6 @@ func _init(key: int):
 	identity = {"id":"operator-%d" % key, "name":"ash"}
 	device = {"id":"machine-%d" % key, "hostname":"reed-%04d" % (key % 10000),
 		"tier":1, "cwd":HOME_DIR}
-	files = {"/":null, "/home":null, HOME_DIR:null, HOME_DIR + "/notes":null,
-		HOME_DIR + "/readme":"No handler. No salary. Pick your own jobs.\nSee notes/drop.",
-		HOME_DIR + "/notes/drop":"Someone left a second key under the mat. I live alone."}
-
 ## Generates the world once. Loading a save replaces it and never regenerates.
 func ensure_world(population := Generator.DEFAULT_POPULATION) -> bool:
 	if registry.is_empty():
@@ -66,61 +63,32 @@ func clock() -> String:
 	var minutes := int(seconds / 60)
 	return "Day %d    %02d:%02d" % [1 + int(minutes / 1440), int(minutes / 60) % 24, minutes % 60]
 
-func resolve(path: String) -> String:
-	var current: String = "/" if path.begins_with("/") else device.cwd
-	for part in path.split("/", false):
-		if files[current] != null:
-			return ""
-		if part == "..":
-			current = "/" if current == "/" else current.get_base_dir()
-		elif part != ".":
-			current = current.path_join(part)
-			if not files.has(current):
-				return ""
-	return current
-
-func entries(directory: String) -> PackedStringArray:
-	var result := PackedStringArray()
-	for path in files:
-		if path != "/" and path.get_base_dir() == directory:
-			result.append(path.get_file() + ("/" if files[path] == null else ""))
-	return result
+func computer(id := "", fresh := true):
+	if id == "":
+		id = device.id
+	if not ensure_world() or not registry.devices.has(id):
+		return null
+	if not machines.has(id):
+		for user in registry.accounts.values():
+			if user.device_id == id:
+				machines[id] = Computer.new(registry,id,user,seconds,fresh)
+				break
+	var pc = machines.get(id)
+	if pc:
+		pc.now = seconds
+	return pc
 
 func command(line: String) -> String:
-	if line.length() > 256:
-		return "Input too long"
-	var words := line.strip_edges().split(" ", false)
-	if words.is_empty():
-		return ""
-	var op := words[0]
-	if words.size() > 2 or (words.size() == 2 and op not in ["ls","cd","cat"]):
-		return "Unexpected arguments"
-	match op:
-		"help": return "help  clear  whoami  hostname  date  ls [dir]  pwd  cd [dir]  cat file  exit"
-		"whoami": return identity.name
-		"hostname": return device.hostname
-		"date": return clock()
-		"pwd": return device.cwd
-		"clear", "exit": return ""
-		"ls", "cd", "cat":
-			var arg := words[1] if words.size() == 2 else (HOME_DIR if op == "cd" else ".")
-			var path := resolve(arg)
-			if path == "":
-				return "No such path"
-			if op == "cat":
-				return "Expected file" if files[path] == null else files[path]
-			if files[path] != null:
-				return "Expected directory"
-			if op == "ls":
-				return "    ".join(entries(path))
-			device.cwd = path
-			return ""
-	return "Unknown command. Type help."
+	var pc = computer()
+	return pc.shell.run(pc,device,line,clock())
 
 func snapshot() -> Dictionary:
-	ensure_world()
+	computer()
+	var states := {}
+	for id in machines:
+		states[id] = machines[id].snapshot()
 	return {"version":SAVE_VERSION, "seed":world_seed, "player":identity, "device":device,
-		"files":files, "seconds":seconds, "area":area, "position":[location.x, location.y, location.z],
+		"computers":states, "seconds":seconds, "area":area, "position":[location.x, location.y, location.z],
 		"world":registry}
 
 func save_slot(path := SLOT) -> bool:
@@ -190,7 +158,7 @@ func load_slot(path := SLOT) -> bool:
 	if parser.parse(file.get_as_text()) != OK:
 		return false
 	var data = parser.data
-	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0]:
+	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0, 4.0]:
 		return false
 	var key = data.get("seed")
 	var elapsed = data.get("seconds")
@@ -202,7 +170,7 @@ func load_slot(path := SLOT) -> bool:
 	if not pos is Array or pos.size() != 3 or not pos.all(numeric):
 		return false
 	# Versions 1 and 2 could only be saved indoors.
-	var where = data.get("area") if data.version == 3 else "residence"
+	var where = data.get("area") if data.version >= 3 else "residence"
 	if not where is String or where not in ["residence", "outside"]:
 		return false
 	if where == "residence":
@@ -213,10 +181,7 @@ func load_slot(path := SLOT) -> bool:
 	var laptop = data.get("device")
 	if not laptop is Dictionary or not laptop.get("cwd") is String:
 		return false
-	# Files are read-only, so they are rebuilt from the seed, not read back.
 	var candidate = get_script().new(int(key))
-	if not candidate.files.has(laptop.cwd) or candidate.files[laptop.cwd] != null:
-		return false
 	if not numeric(laptop.get("tier")) or laptop.tier != 1:
 		return false
 	laptop.tier = 1
@@ -235,7 +200,30 @@ func load_slot(path := SLOT) -> bool:
 		if not Validator.validate(stored).is_empty() or not candidate.matches(stored):
 			return false
 		loaded = stored
+	candidate.registry = loaded
+	candidate.seconds = elapsed
+	if data.version == SAVE_VERSION:
+		var states = data.get("computers")
+		if not states is Dictionary or not states.has(laptop.id):
+			return false
+		for id in states:
+			if id=="" or not loaded.devices.has(id):
+				return false
+			var pc = candidate.computer(id,false)
+			if not pc or not states[id] is Dictionary or not states[id].get("nodes") is Dictionary:
+				return false
+			_whole(states[id].nodes)
+			if not pc.restore(states[id]):
+				return false
+	elif data.has("computers"):
+		return false
+	var local = candidate.computer()
+	if not local or local.account.username != candidate.identity.name or not local.directory(laptop.cwd) \
+			or local.account.user_id != candidate.identity.id or local.account.kind != "personal" \
+			or local.account.role != "owner" or local.device.category != "laptop":
+		return false
 	_init(int(key))
+	machines = candidate.machines
 	_layout = {}
 	registry = loaded
 	loaded_version = int(data.version)

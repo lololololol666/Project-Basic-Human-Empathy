@@ -1,0 +1,278 @@
+extends Control
+
+const Terminal = preload("terminal.gd")
+const Documents = preload("documents.gd")
+const ICONS = {"Terminal":">_", "Files":"▤", "Editor":"✎", "System":"◎"}
+const MINT = Color("75e7c1")
+var world
+var pc
+var windows := {}
+var tasks := {}
+var inputs := {}
+var active := ""
+var maximized := {}
+var panel: HBoxContainer
+var clock: Label
+var launcher: VBoxContainer
+var docs
+var drag := ""
+var resizing := false
+var anchor_mouse: Vector2
+var original: Rect2
+var mono := SystemFont.new()
+var confirm := ConfirmationDialog.new()
+
+func _draw():
+	draw_rect(Rect2(Vector2.ZERO,size),Color("081521"))
+	for i in 85:
+		var line := PackedVector2Array()
+		for x in range(0,1161,5):
+			var y := 185.0 + i*4 + sin(x*0.006+i*0.019)*66 + cos(x*0.011-i*0.013)*23
+			line.append(Vector2(x,y))
+		draw_polyline(line,Color("1c4760").lerp(Color("40c9a9"),i/85.0)*Color(1,1,1,0.52),1.1,true)
+	draw_string(ThemeDB.fallback_font,Vector2(888,121),"R E E D   /   01",0,-1,25,MINT)
+
+func style(tint: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = tint
+	s.set_corner_radius_all(4)
+	s.set_content_margin_all(5)
+	return s
+
+func label(parent, title, color := Color("d4e0ec")) -> Label:
+	var l := Label.new()
+	l.text = title
+	l.modulate = color
+	parent.add_child(l)
+	return l
+
+func button(parent,title,action) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+func setup(sim):
+	world = sim
+	pc = world.computer()
+	size = Vector2(1152,648)
+	theme = Theme.new()
+	theme.default_font_size = 16
+	mono.font_names = PackedStringArray(["DejaVu Sans Mono","Consolas","Liberation Mono","monospace"])
+	theme.set_stylebox("normal","Button",style(Color("213042")))
+	theme.set_stylebox("hover","Button",style(Color("34526a")))
+	theme.set_stylebox("pressed","Button",style(Color("236759")))
+	for kind in ["LineEdit","TextEdit","ItemList"]:
+		theme.set_stylebox("normal",kind,style(Color("0a121c")))
+		theme.set_color("font_color",kind,Color("e1eaf2"))
+	docs = Documents.new(self)
+	add_child(confirm)
+	var icons := VBoxContainer.new()
+	icons.position = Vector2(18,26)
+	icons.add_theme_constant_override("separation",14)
+	add_child(icons)
+	launcher = VBoxContainer.new()
+	launcher.position = Vector2(8,446)
+	for app in ICONS:
+		var icon := button(icons,ICONS[app]+"\n"+app,launch.bind(app))
+		icon.custom_minimum_size = Vector2(94,77)
+		icon.add_theme_stylebox_override("normal",style(Color("0a1724ca")))
+		icon.modulate = MINT
+		var item := button(launcher,ICONS[app]+"   "+app,launch.bind(app))
+		item.custom_minimum_size = Vector2(190,35)
+		item.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	add_child(launcher)
+	launcher.hide()
+	var bg := ColorRect.new()
+	bg.position.y = 601
+	bg.size = Vector2(1152,47)
+	bg.color = Color("09101a")
+	add_child(bg)
+	panel = HBoxContainer.new()
+	panel.position = Vector2(8,607)
+	panel.size = Vector2(1136,35)
+	add_child(panel)
+	button(panel,"  ◈   Reed  ",launch.bind("Launcher")).modulate = MINT
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+	panel.add_child(spacer)
+	label(panel,pc.account.username+"  /  "+pc.device.hostname+"     Esc · leave     ",Color("97afc5"))
+	clock = label(panel,world.clock(),MINT)
+
+func tick():
+	clock.text = world.clock()
+	pc.now = world.seconds
+
+func launch(app: String):
+	if app=="Launcher":
+		launcher.move_to_front()
+		launcher.visible = not launcher.visible
+		return
+	launcher.hide()
+	if app=="Settings":
+		app = "System"
+	if windows.has(app):
+		focus(app)
+		return
+	pc.start(app)
+	var frame := PanelContainer.new()
+	add_child(frame)
+	windows[app] = frame
+	frame.position = Vector2(125+windows.size()*58,12+windows.size()*28)
+	frame.custom_minimum_size = Vector2(565,315)
+	frame.size = Vector2(728,448)
+	var stack := VBoxContainer.new()
+	frame.add_child(stack)
+	var header := HBoxContainer.new()
+	stack.add_child(header)
+	var title := label(header,"  "+ICONS[app]+"    "+app,MINT)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	title.mouse_filter = MOUSE_FILTER_STOP
+	title.gui_input.connect(begin.bind(app,false))
+	button(header,"  −  ",minimize.bind(app))
+	button(header,"  □  ",maximize.bind(app))
+	button(header,"  ×  ",close.bind(app))
+	var body := VBoxContainer.new()
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	stack.add_child(body)
+	var grip := label(stack,"◢",Color("7796ab"))
+	grip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	grip.mouse_filter = MOUSE_FILTER_STOP
+	grip.mouse_default_cursor_shape = CURSOR_FDIAGSIZE
+	grip.gui_input.connect(begin.bind(app,true))
+	var task := button(panel,"  "+ICONS[app]+"   "+app+"  ",switch_task.bind(app))
+	panel.move_child(task,1)
+	tasks[app] = task
+	match app:
+		"Terminal":
+			var terminal := Terminal.new()
+			body.add_child(terminal)
+			terminal.size_flags_vertical = SIZE_EXPAND_FILL
+			terminal.setup(self)
+			inputs[app] = terminal.field
+		"Files": docs.files(body)
+		"Editor": docs.editor(body)
+		"System":
+			var info := label(body,"")
+			info.add_theme_font_override("font",mono)
+			var refresh := func():
+				info.text = "  "+pc.OS_NAME+"   /   "+pc.device.category+"   •   CPU rating "+str(pc.hardware.cpu)+"\n"
+				for cmd in ["hostname","id","date","uptime","df","free","ps"]:
+					info.text += "\n  "+pc.shell.info(pc,world.device,cmd,[],world.clock())
+			refresh.call()
+			var timer := Timer.new()
+			body.add_child(timer)
+			timer.timeout.connect(refresh)
+			timer.start()
+	focus(app)
+
+func begin(event,app,resize):
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		if event.double_click:
+			maximize(app)
+		elif not maximized.has(app):
+			drag = app
+			resizing = resize
+			anchor_mouse = event.global_position
+			original = windows[app].get_rect()
+
+func _input(event):
+	if confirm.visible:
+		return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		drag = ""
+		if event.pressed:
+			var point: Vector2 = event.position
+			if launcher.visible and launcher.get_rect().has_point(point):
+				return
+			if point.y<600:
+				launcher.hide()
+				var top := -1
+				var selected := ""
+				for app in windows:
+					var frame = windows[app]
+					if frame.visible and frame.get_rect().has_point(point) and frame.get_index()>top:
+						top = frame.get_index()
+						selected = app
+				if selected!="":
+					focus(selected)
+	elif event is InputEventMouseMotion and drag!="":
+		var delta: Vector2 = event.position-anchor_mouse
+		var frame = windows[drag]
+		if resizing:
+			frame.size = (original.size+delta).clamp(frame.custom_minimum_size,Vector2(1152,600)-frame.position)
+		else:
+			frame.position = (original.position+delta).clamp(Vector2.ZERO,Vector2(1152,600)-frame.size)
+
+func focus(app):
+	active = app
+	windows[app].show()
+	windows[app].move_to_front()
+	for key in tasks:
+		tasks[key].modulate = MINT if key==app else Color.WHITE
+		windows[key].add_theme_stylebox_override("panel",style(Color("172737") if key==app else Color("101b28")))
+	if inputs.has(app):
+		inputs[app].grab_focus()
+	else:
+		get_viewport().gui_release_focus()
+
+func switch_task(app):
+	if active==app:
+		minimize(app)
+	else:
+		focus(app)
+
+func minimize(app):
+	windows[app].hide()
+	active = ""
+	var top := -1
+	for key in windows:
+		if windows[key].visible and windows[key].get_index()>top:
+			top = windows[key].get_index()
+			active = key
+	tasks[app].modulate = Color("8897a7")
+	if active!="":
+		focus(active)
+
+func maximize(app):
+	var frame = windows[app]
+	var rect := Rect2(0,0,1152,600)
+	if maximized.has(app):
+		rect = maximized[app]
+		maximized.erase(app)
+	else:
+		maximized[app] = frame.get_rect()
+	frame.position = rect.position
+	frame.size = rect.size
+
+func ask(action: Callable):
+	confirm.dialog_text = "Discard unsaved edits?"
+	for link in confirm.confirmed.get_connections():
+		confirm.confirmed.disconnect(link.callable)
+	confirm.confirmed.connect(action,CONNECT_ONE_SHOT)
+	confirm.popup_centered()
+
+func close(app,force := false):
+	if app=="Editor" and docs.dirty and not force:
+		ask(close.bind(app,true))
+		return
+	if app=="Editor":
+		docs.dirty = false
+	minimize(app)
+	windows[app].queue_free()
+	tasks[app].queue_free()
+	for map in [windows,tasks,inputs,maximized,pc.processes]:
+		map.erase(app)
+
+func request_exit(action):
+	if docs.dirty:
+		ask(action)
+	else:
+		action.call()
+
+func shutdown():
+	for app in windows:
+		pc.processes.erase(app)
+	docs = null

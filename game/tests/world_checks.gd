@@ -103,7 +103,7 @@ static func run(check: Callable):
 	world.registry.people[subject].age = 41
 	var copy := World.new(1)
 	check.call(world.save_slot(SLOT) and copy.load_slot(SLOT) and copy.registry == world.registry
-		and copy.registry.people.keys().size() == 25 and copy.loaded_version == 3, "save: world round trip")
+		and copy.registry.people.keys().size() == 25 and copy.loaded_version == 4, "save: world round trip")
 	check.call(copy.registry.people[subject].age is int and copy.registry.people[subject].age == 41,
 		"save: changes persist, integers stay integers")
 	var good := FileAccess.get_file_as_string(SLOT)
@@ -121,7 +121,7 @@ static func run(check: Callable):
 		"schedule junk": func(d): d.world.schedules.values()[0][0] = "x",
 		"foreign seed": func(d): d.world.meta.seed = 38,
 		"future generator": func(d): d.world.meta.generator_version = 2,
-		"future save": func(d): d.version = 4}
+		"future save": func(d): d.version = 5}
 	for title in damage:
 		var broken: Dictionary = JSON.parse_string(good)
 		damage[title].call(broken)
