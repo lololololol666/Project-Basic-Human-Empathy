@@ -84,6 +84,9 @@ func snapshot() -> Dictionary:
 		"files":files, "seconds":seconds, "position":[location.x, location.y, location.z]}
 
 func save_slot(path := SLOT) -> bool:
+	# Keep the last readable save as a backup.
+	if get_script().new(0).load_slot(path) and DirAccess.copy_absolute(path, path + ".bak") != OK:
+		return false
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if not file:
 		return false
@@ -104,7 +107,7 @@ func load_slot(path := SLOT) -> bool:
 	if parser.parse(file.get_as_text()) != OK:
 		return false
 	var data = parser.data
-	if not data is Dictionary or data.get("version") != 1:
+	if not data is Dictionary or not numeric(data.get("version")) or data.version != 1:
 		return false
 	var key = data.get("seed")
 	var elapsed = data.get("seconds")
@@ -118,18 +121,18 @@ func load_slot(path := SLOT) -> bool:
 	if abs(pos[0]) > 3.8 or abs(pos[2]) > 2.8 or abs(pos[1]) > 0.1:
 		return false
 	var laptop = data.get("device")
-	var tree = data.get("files")
-	if not laptop is Dictionary or not tree is Dictionary or not laptop.get("cwd") is String:
+	if not laptop is Dictionary or not laptop.get("cwd") is String:
 		return false
-	# Version one has a fixed, read-only filesystem and one operator.
+	# Files are read-only, so they are rebuilt from the seed, not read back.
 	var candidate = get_script().new(int(key))
 	if not candidate.files.has(laptop.cwd) or candidate.files[laptop.cwd] != null:
 		return false
-	if laptop.get("tier") != 1:
+	if not numeric(laptop.get("tier")) or laptop.tier != 1:
 		return false
 	laptop.tier = 1
 	candidate.device.cwd = laptop.cwd
-	if laptop != candidate.device or tree != candidate.files or data.get("player") != candidate.identity:
+	var player = data.get("player")
+	if laptop != candidate.device or not player is Dictionary or player != candidate.identity:
 		return false
 	_init(int(key))
 	device.cwd = laptop.cwd

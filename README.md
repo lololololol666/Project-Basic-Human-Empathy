@@ -4,12 +4,11 @@ The offline Godot 4.8 project in `game/` is the official PBHE foundation.
 
 ## Phase 2.1 owner playtest
 
-On Bazzite open Godot 4.8 Stable from Applications. Click **Import**, select
-`/var/home/Chud/Development/Project-Basic-Human-Empathy/game/project.godot`,
-open the project and press **F5**. Alternatively paste this single line into Terminal.
+Open Godot 4.8 Stable and import `game/project.godot` from the repository folder,
+then press **F5**. On Bazzite, from the repository folder, run this command.
 
 ```sh
-flatpak run org.godotengine.Godot --path /var/home/Chud/Development/Project-Basic-Human-Empathy/game
+flatpak run org.godotengine.Godot --path game
 ```
 
 1. Select **New Game**. Move with WASD and look with the mouse. Check collisions against the desk, bed and walls. The door and window are scenery.

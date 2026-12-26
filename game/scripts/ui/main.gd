@@ -14,6 +14,7 @@ var prompt: Label
 var clock_label: Label
 var history := "Type help for local commands."
 var folder := "/home/ash"
+var settings_from_pause := false
 
 func _ready():
 	add_child(room)
@@ -122,6 +123,7 @@ func start(restore: bool):
 	walk()
 
 func preferences(pausing: bool):
+	settings_from_pause = pausing
 	screen("settings")
 	var box := panel(Vector2(350,110),Vector2(452,428))
 	label(box,"Settings",26)
@@ -178,6 +180,8 @@ func _input(event):
 		match mode:
 			"walk": menu(true)
 			"desktop","pause": walk()
+			"settings": menu(settings_from_pause)
+			"load": menu()
 		get_viewport().set_input_as_handled()
 	elif mode == "walk" and event.physical_keycode == KEY_E and ray.get_collider() == room.laptop:
 		desktop()
