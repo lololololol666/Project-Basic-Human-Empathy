@@ -1,5 +1,7 @@
 # Project-Basic-Human-Empathy
 
+The offline Godot 4.8 project in `game/` is the official PBHE foundation.
+
 ## Phase 2.1 owner playtest
 
 On Bazzite open Godot 4.8 Stable from Applications. Click **Import**, select
@@ -20,9 +22,9 @@ flatpak run org.godotengine.Godot --path /var/home/Chud/Development/Project-Basi
 - `game/project.godot` launches `main.tscn` with the Compatibility renderer. All room geometry and lighting are built locally in `scripts/room.gd`. No asset downloads or services are needed.
 - `scripts/ui/main.gd` handles menus, input, movement and the single-window desktop. Settings last for this session. Master volume controls the audio bus but this build has no sound content.
 - `scripts/sim/world.gd` holds the seeded operator and device IDs, read-only virtual files, commands and clock. Adjust `rate` there to change the default 60 simulated seconds per real second. Physics updates advance time while walking and using the laptop.
-- One manual save replaces the previous slot in Godot application data (`user://residence.save`, JSON version 1). Save before returning to the menu. View direction and open windows reset. Missing or invalid saves disable loading. The historical Python game in `Slaiclind-Phase1/` runs separately.
+- One manual save replaces the previous slot in Godot application data (`user://residence.save`, JSON version 1). Save before returning to the menu. View direction and open windows reset. Missing or invalid saves disable loading.
 - Godot 4.8 Stable Flatpak passed a five-frame headless launch and 18 checks covering generation, clock, pause, virtual commands, invalid input, persistence, startup, laptop reach and app opening. Run from the repository root with `flatpak run org.godotengine.Godot --headless --path game --script res://tests/run.gd --quit-after 120` and look for `Failures: 0`. Tests use a separate temporary slot.
-- Interactive graphics, physical input, performance, Windows and Linux/Windows exports remain unverified. No export presets are included.
+- The owner verified launch, saving, terminal commands and fullscreen. Performance, Windows and Linux/Windows exports remain unverified. No export presets are included.
 
 
 ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡭⣿⣿⣿⣿⣿

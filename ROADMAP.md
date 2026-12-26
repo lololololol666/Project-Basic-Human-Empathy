@@ -1,11 +1,10 @@
 # Roadmap
 Milestones are scope gates, not promised dates.
 
-## Phase 1: historical prototype
-Owner reported successful local Python prototype installation, dashboard and terminal operation, introductory archive mission, save persistence, Windows record installation and one-way lab connectivity. Source is preserved in Slaiclind-Phase1/. Known feedback: confusing navigation, unclear Windows packaging, possible clock discrepancy. Superseded as the intended final game experience.
-
 ## Phase 2: immersive foundations
-1. Godot feasibility spike: minimal low-poly room, laptop interaction, Linux/Windows exports, measured performance.
+Phase 2.1 establishes the Godot foundation. The owner verified launch, saving, terminal commands and fullscreen.
+
+1. Low-poly room and laptop interaction implemented. Linux/Windows exports and performance measurements remain pending.
 2. Main menu, new game, settings, load, save and continuous clock.
 3. Seeded 10–35 NPC world, connected records, one corporation and basic fictional internet.
 4. Tier 1 laptop desktop, terminal, browser, mail, files and basic simulated network.
