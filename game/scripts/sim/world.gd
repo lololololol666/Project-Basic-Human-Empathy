@@ -5,7 +5,7 @@ const Validator = preload("population/validator.gd")
 const Layout = preload("layout.gd")
 const Computer = preload("computer.gd")
 const Network = preload("network.gd")
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 var network
 ## Where the player stands just inside the front door.
 const INDOOR_ENTRY := Vector3(1.8, 0, 2.2)
@@ -168,7 +168,7 @@ func load_slot(path := SLOT) -> bool:
 	if parser.parse(file.get_as_text()) != OK:
 		return false
 	var data = parser.data
-	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0, 4.0, 5.0]:
+	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]:
 		return false
 	var key = data.get("seed")
 	var elapsed = data.get("seconds")
@@ -215,8 +215,11 @@ func load_slot(path := SLOT) -> bool:
 	if not candidate.ensure_world():
 		return false
 	candidate.network.now = elapsed
-	if data.version==SAVE_VERSION:
-		if not candidate.network.restore(_whole(data.get("network"))):
+	if data.version>=5:
+		var saved_net = _whole(data.get("network"))
+		if data.version==5 and saved_net is Dictionary and not saved_net.has("wifi"):
+			saved_net.wifi = candidate.network.wifi.snapshot()
+		if not candidate.network.restore(saved_net,data.version==5):
 			return false
 	elif data.has("network"):
 		return false

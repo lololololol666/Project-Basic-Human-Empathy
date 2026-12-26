@@ -1,55 +1,58 @@
-# Reed exchange · Phase 2.3C
+# Reed OS networking · Phase 2.3C.1
 
 ## First session
 
-In the residence aim at the laptop and press **E**. Open Terminal. Enter one line
-at a time. These names and addresses exist only inside the save.
+Aim at the laptop and press **E**. Click the signal bars beside the clock or open **Network** from the desktop or Reed launcher. **System** also shows a summary and a shortcut. Everything here runs inside the game, including DNS, passwords and reports.
 
-```text
-nethelp guided
-netinfo
-routes
-recon
-resolve beacon.reed
-reach beacon.reed
-probe beacon.reed > ~/notice
-cat ~/notice
-link beacon.reed bulletin
-connections
-hosts
-netlog
-```
+- **Wi-Fi** shows the current network first. SSID means the name of a wireless network. The percentage measures signal strength. Open networks need no password. WPA2 here means a simplified game password check. Never enter a real password. Home starts connected with a saved profile.
+- Select a row to see its security and saved profile. **Disconnect** drops the current connection. **Connect** starts a short wait. A wrong password leaves the old link intact. **Refresh** lists advertised networks in range. A guest network may have local access only. Return home to restore normal access.
+- Bars show connectivity. A cross indicates disconnection or unavailability, dots indicate connection in progress and an exclamation mark warns of weak signal or no internet. Hover for the state. Green means success, red failure, amber pending, warning or guidance, blue information and gray secondary or unknown data. A reply says nothing about trust.
+- In **Training**, choose **Guided** for objectives and highlighted controls, **Standard** for brief hints or **Unassisted** for direct results. Manuals work in every mode. These preferences affect presentation and training only.
 
-A segment is a group of nearby interfaces. Each interface has an address.
-A gateway links segments. Names are shortcuts for addresses. A service is a
-particular function offered at an address. A reply does not grant access.
+## Guided practice
 
-Open **Files** → **notice** to read the same report in Editor. Open **System**
-and scroll below processes for link status, sessions and observations. To end
-a session, use `unlink 1` with the number shown by `connections`. Try
-`reach absent` to see a missing record. **Esc** leaves Reed. Pause and save
-the game to keep reports and observations.
+In Terminal enter `training start`. Complete each action in order. Opening Network Manager from its own Training tab already satisfies the first objective.
 
-| Command | What it shows or changes |
+1. Click the taskbar bars to identify the connected Wi-Fi.
+2. Enter `ip addr` to see the laptop name and its local address.
+3. Enter `ip route`. The default gateway is the router used to leave the local network.
+4. Enter `nslookup NAME`, replacing NAME with the suggested public name. DNS translates a name to an address.
+5. Enter `recon`. Use Up and Down, Enter on **Public listings**, then Enter on a host. Choosing the category performs discovery. A host offers functions on a network. It is distinct from a Wi-Fi name.
+6. Choose **Inspect services**. Ports distinguish programs listening at the same address. A reply does not grant access. **Save report** writes under Documents. **Last observation** recalls stored evidence. Esc backs up one level at a time, then restores the normal prompt and history.
+7. Try `ping missing.example`. A missing name differs from a host that refuses a service. Check Wi-Fi and DNS first.
+8. Enter `probe NAME > ~/report.txt`, then `cat ~/report.txt`. Double-click the report in Files to read it in Editor. Use `hosts` to compare past observations.
+
+Pause freezes progress. Resume restores it. Repeat goes back one objective. Skip advances one. Exit switches to Standard and retains progress. Start or restart begins again. Use the pause menu to save the game before quitting.
+
+## Terminal reference
+
+| Command | Purpose |
 |---|---|
-| nethelp [guided/standard/unassisted] | Help or hint level for the current world session |
-| netinfo | Local hardware token, link, address, capacity and gateway |
-| routes | Local prefix and configured route to the exchange |
-| resolve name | Current name binding from this network |
-| reach name | Observable reply and simulated delay |
-| recon | Responding neighbours and listed public services |
-| probe name | Advertised category, software, version and login requirement |
-| hosts | Most recent observation per address, including simulation timestamp |
-| link name category | Request a simulated session without signing in |
-| connections | Current local session IDs, rate and state |
-| unlink number | Close a local session |
-| netlog | Recent local outcomes |
+| `netinfo`, `ip addr`, `ipconfig` | Interface, address, mask, router, DNS, MAC and link |
+| `routes`, `ip route`, `route` | Local subnet and default route |
+| `resolve NAME`, `nslookup NAME` | Name lookup |
+| `reach TARGET`, `ping TARGET` | Reply and delay in milliseconds |
+| `recon` | Interactive category, target and action menus |
+| `recon local`, `recon hidden`, `recon public`, `recon known` | Current devices, hidden wireless signals, public listings or remembered hosts |
+| `probe TARGET` | Advertised ports, transport, service, software and access |
+| `hosts` | Last inspection or reachability record per host |
+| `link TARGET https`, `link TARGET smtp` | Request an available simulated session |
+| `connections`, `netstat` | Local session IDs, endpoints, state, Mbps and change time |
+| `unlink NUMBER` | Close a session |
+| `netlog` | Recent local outcomes in game day and time |
+| `nethelp` | Show assistance, or supply guided, standard or unassisted |
+| `training ACTION` | start, pause, resume, repeat, skip, exit or restart |
+| `man COMMAND` | Built-in help |
 
-Use `man probe` or `man` followed by any command above. Standard provides
-failure hints. Guided adds examples. Unassisted hides automatic hints.
-Manuals remain available. Commands support existing history, completion and
-virtual `>` or `>>` report output. Redirection still performs the action.
-Use `probe` again after a broad discovery to refresh detailed observations.
+TARGET accepts a visible IPv4 address or name. Use `>` to replace a virtual report and `>>` to append. Redirection still performs the action. For a discovery report specify a category. Outside menus, Up and Down browse history and Tab completes commands or paths.
+
+## Addressing and radio model
+
+The stationary laptop uses wlan0 with a simulated seed-derived MAC. Home uses 192.168.1.0/24. Other segments use separate /24 networks under 10.0.0.0/8. The mask 255.255.255.0 leaves the last number for hosts. The router and DNS use .1, static assignments start at .10 and the laptop receives a stable per-network DHCP-style lease in .180–.229. Disconnect deactivates the lease. Switching changes the subnet, route, discovery and available services and interrupts sessions.
+
+Public listings use documentation addresses 203.0.113.100 and .101 and generated www and mail names under .example. Original identifiers remain private keys for compatibility. No host network API is involved.
+
+Wireless builds one access point per building. Coverage uses distance to the residence laptop, cached until relocation. Residential, shop and office radii are 42, 135 and 85 world units. Shops offer guest access, with external access at the first shop. Offices and selected homes are hidden. Hidden discovery is informational. The manager lists advertised networks only. Signal affects link speed and delay. Association takes 30 game seconds. There is no packet exchange, radio interference, Ethernet or portable laptop movement.
 
 ## Authoritative model
 
@@ -67,10 +70,8 @@ real addresses or name services are involved. Files stay on simulated devices.
   restricted segment. The public backbone carries selected mappings.
   Switch, gateway, resolver and parent route are logical assets per segment.
   No extra population devices or UI nodes are allocated.
-- Each segment has a unique prefix. Internal tokens such as `r5~53` use a
-  deterministic ordinal. Public tokens such as `arc~100` forward to one
-  bound service. Only bulletin and mail are published. Name scope includes
-  the local segment, permitted corporate records and public aliases.
+- Public mappings forward to one service. Name scope includes the local
+  segment, permitted corporate records and public aliases.
 - A connection evaluates interface and registry power, forwarding, parent
   paths, switch and gateway availability, ordered policies and the endpoint.
   Private cross-segment traffic requires a corporate path. The first matching
@@ -88,28 +89,25 @@ real addresses or name services are involved. Files stay on simulated devices.
   KiB/s. No individual packets, contention or file transfers. Idle sessions
   remain until closed, interrupted or reloaded. Only active sessions incur
   recurring work. Endpoint capacity is shared.
-- The last 96 events are shared storage. Source records and service receipts
+- The last 512 events are shared storage. Source records and service receipts
   are selected by interface. A failed attempt does not notify a hidden
   recipient. The player projection restricts logs to local outgoing actions.
   `hosts` retains a separate timestamped snapshot per observed address.
-  Hidden changes never refresh it. New observations replace old detail.
+  Hidden changes never refresh it. Discovery preserves detailed inspection.
+  Probe again to refresh. Observations older than one game hour show as stale.
+  The shared cap bounds memory and save size to 512 small event dictionaries.
+  Heavy activity can evict old evidence across all interfaces.
 - `net_console.gd` supplies terminal and System projections. Neither exposes
   raw policy decisions or server identities. Help levels affect text only.
   Phase 2.3D can attach session capabilities after establishment and use
   service ID, version, binding and authentication metadata. No authentication,
   remote shell, exploitation, browser, remote acquisition or adversary AI yet.
 
-## Save v5
+## Save v6
 
-The network section stores the blueprint, disabled assets, event ring,
-observations and endpoint references for open sessions. Load checks the full
-blueprint against the deterministic model from the saved world and validates
-overrides, references, observations and open bindings before swapping state.
-Open sessions produce interruption records on reload. Live handles and hint
-level reset. Changes to generation require a blueprint migration. Versions
-1–4 derive missing network data. Existing v4 computer data loads directly.
-Older backup handling continues, including the first .v4.bak on overwrite.
-The 8 MiB total limit still applies.
+The loader validates the deterministic blueprint, operational changes, observations, event ring, session references and wireless state before replacing the live world. Wireless configuration, profiles, visits, active membership, leases, assistance and lesson position persist. Open sessions become interrupted records. Pending joins, windows and selector position reset.
+
+Versions 1–4 derive missing network data. Version 5 retains the original blueprint and outages, converts observed service descriptions and adds home Wi-Fi defaults. Old virtual text files remain unchanged. Loading alone leaves the original slot intact. The first overwrite preserves a versioned backup alongside the rolling backup. The total save limit remains 8 MiB. Changing generated assignments requires a migration.
 
 ## Verification and scale
 
@@ -121,17 +119,12 @@ after `--graphical`. These use separate test saves.
 
 Linux Godot 4.8 Flatpak, seed 37, one sample per size with a fresh slot.
 World includes network construction. Fabric measures a separate build.
-Lookup and route are means of 1,000 calls, discovery of 100. Measurements
-precede the final receipt field and active-session count validation.
+Lookup and route are means of 1,000 calls, discovery of 100. Discovery measures the engine query, excluding UI rendering.
 
 | NPCs | World ms | Fabric ms | Resolve µs | Route µs | Discovery µs | Save ms | Load ms | Bytes |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 24 | 2.70 | 0.42 | 1.98 | 12.21 | 35.04 | 3.34 | 5.26 | 87856 |
-| 200 | 22.44 | 3.44 | 1.96 | 11.87 | 34.69 | 29.16 | 45.26 | 701447 |
-| 1000 | 121.75 | 19.11 | 1.98 | 12.03 | 34.98 | 150.99 | 232.36 | 3472506 |
+| 24 | 2.88 | 0.57 | 3.57 | 17.46 | 55.47 | 3.58 | 5.44 | 91576 |
+| 200 | 23.32 | 4.07 | 3.48 | 16.72 | 55.19 | 29.29 | 47.65 | 727519 |
+| 1000 | 124.72 | 24.29 | 3.47 | 16.76 | 55.37 | 153.76 | 245.49 | 3598365 |
 
-Discovery checks only local members and public listings. Load validates the
-whole world synchronously. Menu previews and backup checks also read saves,
-so large populations can cause visible pauses. Compared with the earlier
-1,000 NPC laptop sample, this save used about 0.99 MB more and loaded about
-70 ms slower. These are individual development runs, not frame rate tests.
+Load validates the world synchronously. Large saves may cause pauses during menu preview and backup checks. Frame rate and exported builds remain unmeasured.

@@ -22,7 +22,7 @@ Paste moves an item. Delete accepts files and empty folders.
 
 Drag a window title to move it. Drag the bottom edge to resize. Double-click
 the title or press the square to maximize and restore. Click a task to switch
-to it or minimize the active window. **System** shows this device's resources.
+to it or minimize the active window. **System** shows this device's resources and Wi-Fi state. Open **Network** or click the signal bars for connections and training.
 **Esc** disconnects and ends the apps. Confirm before discarding unsaved edits.
 Press **Esc** again for game settings and **Save Game**. Editor saves update
 the simulated disk in memory. Save Game is required to keep changes across
@@ -79,13 +79,13 @@ an authorized account and device before invoking handlers. For acquired files,
 extend the versioned node schema and copy validation with provenance before
 adding any transfer mechanism.
 
-Save v5 includes networking and stores only initialized device states under computers by registry ID.
+Save v6 includes networking and stores only initialized device states under computers by registry ID.
 The player entry is mandatory. A saved filesystem is validated and restored
 without reseeding deleted files. Versions 1–3 initialize the previously fixed
 filesystem on migration. V1 generates its missing world, v2 and v3 retain the
 registry, v3 retains outdoor position. Loading alone does not upgrade disk data.
 The first overwrite keeps a .vN.bak alongside the rolling backup. Earlier builds
-cannot read v5. The whole save has an 8 MiB limit including JSON metadata.
+cannot read v6. The whole save has an 8 MiB limit including JSON metadata.
 Large numbers of modified devices can reach that limit before local disks fill.
 If saving fails, reduce stored data and retry before quitting.
 

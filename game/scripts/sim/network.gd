@@ -1,18 +1,45 @@
 extends "fabric.gd"
 ## The exchange advances only on world ticks. Sessions are transient.
-const KEEP = 96
+const View = preload("net_console.gd")
+const KEEP = 512
 var events := []
 var observations := {}
 var sessions := {}
 var serial := 0
 var now := 0.0
 var player := ""
-var assistance := "standard"
+
 
 func generate(data: Dictionary, stamp: float) -> bool:
 	now = stamp
 	player = "link/machine-"+str(data.meta.seed)
-	return build(data) and interfaces.has(player)
+	if not build(data) or not interfaces.has(player):
+		return false
+	wifi.build(self)
+	return true
+
+func disconnect_wifi():
+	for item in sessions.values():
+		if item.src==player or item.dest==player:
+			transition(item,"interrupted","disconnected")
+	wifi.joined = ""
+	wifi.pending = ""
+
+func join_wifi(id: String, password := "") -> String:
+	if not wifi.active(id) or disabled.has(player):
+		return "Network unavailable"
+	if wifi.aps[id].security!="Open" and not wifi.profiles.has(id) and password!=wifi.keys[id]:
+		return "Incorrect simulated password"
+	disconnect_wifi()
+	wifi.profiles[id] = true
+	wifi.pending = id
+	wifi.ready = now+30
+	return "Connecting"
+
+func objective(action: String):
+	if wifi.mode=="guided" and not wifi.paused and wifi.lesson>=0 and wifi.lesson<8:
+		if ["manager","netinfo","routes","resolve","select","probe","failure","save"][wifi.lesson]==action:
+			wifi.lesson += 1
 
 func set_enabled(key: String, enabled: bool) -> bool:
 	if not assets.has(key):
@@ -69,7 +96,7 @@ func request(src: String, target: String, category: String, kib := 0) -> Diction
 	item.service = result.service
 	item.dest = result.dest
 	item.rate = result.rate
-	item.ready = now + result.delay
+	item.ready = now + result.delay/1000.0
 	item.finish = item.ready + float(kib)/result.rate if kib else -1.0
 	sessions[item.id] = item
 	transition(item,"connecting")
@@ -77,6 +104,11 @@ func request(src: String, target: String, category: String, kib := 0) -> Diction
 
 func advance(stamp: float):
 	now = stamp
+	if wifi.pending!="" and stamp>=wifi.ready:
+		if wifi.active(wifi.pending) and not disabled.has(player):
+			wifi.joined = wifi.pending
+			wifi.visited[wifi.joined] = true
+		wifi.pending = ""
 	if sessions.is_empty():
 		return
 	for item in sessions.values():
@@ -90,11 +122,11 @@ func advance(stamp: float):
 			transition(item,"closed","complete")
 
 func visible_target(src: String, target: String) -> bool:
-	return publications.has(target) or (addresses.has(target) and interfaces[addresses[target]].zone==interfaces[src].zone)
+	return publications.has(target) or (addresses.has(target) and zone_of(addresses[target])==zone_of(src))
 
 func banner(key: String) -> String:
 	var s: Dictionary = services[key]
-	return "%s • %s %s • %s" % [s.kind,s.software,s.version,"login required" if s.auth else "public"]
+	return "%s   %s %s   %s" % [View.PORT[s.kind],s.software,s.version,"login required" if s.auth else "public"]
 
 func inspect(src: String, label: String, detail: bool) -> String:
 	var target := label if visible_target(src,label) else resolve(src,label)
@@ -111,13 +143,17 @@ func inspect(src: String, label: String, detail: bool) -> String:
 			if evaluate(src,target,s.kind).state=="reachable":
 				exposed.append(banner(key))
 	log_event(src,target,outcome)
-	if src==player:
-		observations[target] = {"at":int(now),"state":outcome,"source":"probe" if detail else "reach","services":exposed}
+	if src==player and (detail or not observations.has(target) or observations[target].source!="probe"):
+		var host: String = wifi.domains.find_key(target) if publications.has(target) else "Unknown"
+		if not publications.has(target) and outcome=="reachable":
+			host = registry.devices[interfaces[result.dest].device].hostname
+		observations[target] = {"at":int(now),"state":outcome,"source":"probe" if detail else "reach","services":exposed,
+			"ip":wifi.address(self,target),"host":host,"category":"Public service" if publications.has(target) else "Local device"}
 	if outcome!="reachable":
 		return "No reply."
-	var text := "%s   reply in %d ticks" % [target,result.delay]
+	var text := "%s   Reachable   Latency %d ms   %s" % [wifi.address(self,target),result.delay,View.stamp(now)]
 	if detail:
-		text += "\n    "+("No advertised services" if exposed.is_empty() else "\n    ".join(exposed))
+		text += "\nPORT  PROTOCOL  SERVICE  SOFTWARE  ACCESS\n"+("No advertised services" if exposed.is_empty() else "\n    ".join(exposed))
 	return text
 
 func discover(src: String) -> String:
@@ -127,14 +163,14 @@ func discover(src: String) -> String:
 		var alias: String = publications[token].name
 		if resolve(src,alias)==token:
 			var report := inspect(src,token,false)
-			if report.begins_with(token):
-				lines.append(alias+"   "+report)
-	var zone: String = interfaces[src].zone
-	for nic in members[zone]:
+			if report.contains("Reachable"):
+				lines.append(str(wifi.domains.find_key(token))+"   "+report)
+	var zone: String = zone_of(src)
+	for nic in members.get(zone,[]):
 		if nic!=src:
 			var token: String = interfaces[nic].address
 			var report := inspect(src,token,false)
-			if report.begins_with(token):
+			if report.contains("Reachable"):
 				lines.append(registry.devices[interfaces[nic].device].hostname+"   "+report)
 	return "No replies." if lines.is_empty() else "\n".join(lines)
 
@@ -149,14 +185,16 @@ func snapshot() -> Dictionary:
 	for item in sessions.values():
 		open.append([item.src,item.target,item.service])
 	return {"version":VERSION,"disabled":disabled,"events":events,"seen":observations,
-		"fabric":blueprint(),"open":open}
+		"fabric":blueprint(),"open":open,"wifi":wifi.snapshot()}
 
-func restore(saved: Variant) -> bool:
-	if not saved is Dictionary or saved.size()!=6 or saved.get("version")!=VERSION:
+func restore(saved: Variant, legacy := false) -> bool:
+	if not saved is Dictionary or saved.size()!=7 or saved.get("version")!=VERSION:
 		return false
 	if not saved.get("disabled") is Dictionary or not saved.get("events") is Array or not saved.get("seen") is Dictionary or saved.events.size()>KEEP:
 		return false
 	if not saved.get("fabric") is Dictionary or saved.fabric!=blueprint() or not saved.get("open") is Array:
+		return false
+	if not wifi.restore(saved.get("wifi")):
 		return false
 	for key in saved.disabled:
 		if not assets.has(key) or not saved.disabled[key] is bool or not saved.disabled[key]:
@@ -181,9 +219,27 @@ func restore(saved: Variant) -> bool:
 			return false
 	for target in saved.seen:
 		var entry = saved.seen[target]
-		if not visible_target(player,target) or not entry is Dictionary or entry.size()!=4 or not entry.get("at") is int or entry.at<0 or entry.at>now:
+		if legacy and entry is Dictionary and entry.get("services") is Array and (publications.has(target) or addresses.has(target)):
+			entry.ip = wifi.address(self,target)
+			entry.host = wifi.domains.find_key(target) if publications.has(target) else "Unknown"
+			entry.category = "Public service" if publications.has(target) else "Local device"
+			var converted := []
+			for key in ([publications[target].service] if publications.has(target) else bindings[addresses[target]]):
+				var s: Dictionary = services[key]
+				if "%s • %s %s • %s" % [s.kind,s.software,s.version,"login required" if s.auth else "public"] in entry.services:
+					converted.append(banner(key))
+			entry.services = converted
+		if not (publications.has(target) or (addresses.has(target) and wifi.visited.has(interfaces[addresses[target]].zone))) or not entry is Dictionary or entry.size()!=7 or not entry.get("at") is int or entry.at<0 or entry.at>now:
 			return false
 		if entry.get("state") not in ["reachable","filtered","timeout","unreachable","refused","disabled"] or entry.get("source") not in ["reach","probe"] or not entry.get("services") is Array:
+			return false
+		if publications.has(target):
+			if entry.get("host")!=wifi.domains.find_key(target) or entry.get("category")!="Public service":
+				return false
+		else:
+			if entry.get("host") not in ["Unknown",registry.devices[interfaces[addresses[target]].device].hostname] or entry.get("category")!="Local device":
+				return false
+		if entry.get("ip")!=wifi.ips[target] and not (target==interfaces[player].address and entry.get("ip") in wifi.leases.values()):
 			return false
 		var options: Array = [publications[target].service] if publications.has(target) else bindings[addresses[target]]
 		if entry.services.size()>options.size():

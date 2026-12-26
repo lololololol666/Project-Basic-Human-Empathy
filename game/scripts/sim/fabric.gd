@@ -1,6 +1,7 @@
 extends RefCounted
 ## Reed's fictional exchange. All addresses are local tokens, never host endpoints.
 const VERSION = 1
+var wifi = preload("wireless.gd").new()
 var registry: Dictionary
 var segments := {}
 var interfaces := {}
@@ -130,20 +131,33 @@ func build(data: Dictionary) -> bool:
 	publish("post.reed",servers["srv-mail"]+"/mail")
 	return true
 
+func zone_of(nic: String) -> String:
+	return wifi.zone() if nic=="link/machine-"+str(registry.meta.seed) else interfaces[nic].zone
+
 func online(nic: String) -> bool:
+	if nic=="link/machine-"+str(registry.meta.seed) and not wifi.active(wifi.joined):
+		return false
 	return not disabled.has(nic) and registry.devices[interfaces[nic].device].status=="online"
 
 func resolve(src: String, label: String) -> String:
-	var zone: String = interfaces[src].zone
+	var zone: String = zone_of(src)
 	if not online(src) or disabled.has("switch/"+zone) or disabled.has("resolver/"+zone):
 		return ""
 	if names.has(zone+"/"+label):
-		return names[zone+"/"+label]
+		var token: String = names[zone+"/"+label]
+		if addresses[token]=="link/machine-"+str(registry.meta.seed) and zone_of(addresses[token])!=zone:
+			return ""
+		return token
 	if disabled.has("record/"+label) or disabled.has("resolver/arc"):
 		return ""
 	for hop in path_to(zone):
 		if disabled.has("switch/"+hop) or disabled.has("gate/"+hop) or disabled.has("route/"+hop):
 			return ""
+	if src=="link/machine-"+str(registry.meta.seed) and not wifi.aps[wifi.joined].internet:
+		return ""
+	if wifi.domains.has(label):
+		var token: String = wifi.domains[label]
+		return "" if disabled.has("record/"+publications[token].name) else token
 	return names.get("arc/"+label,"")
 
 func path_to(zone: String) -> Array:
@@ -158,11 +172,13 @@ func evaluate(src: String, target: String, kind := "") -> Dictionary:
 	if not interfaces.has(src) or not online(src):
 		return {"state":"disabled"}
 	var local: Dictionary = interfaces[src]
-	var zone: String = local.zone
+	var zone: String = zone_of(src)
 	var public := publications.has(target)
 	var dest: String = addresses.get(target,"")
 	var key := ""
 	if public:
+		if src=="link/machine-"+str(registry.meta.seed) and not wifi.internet(self):
+			return {"state":"unreachable"}
 		if disabled.has("forward/"+target):
 			return {"state":"filtered"}
 		key = publications[target].service
@@ -175,7 +191,7 @@ func evaluate(src: String, target: String, kind := "") -> Dictionary:
 	else:
 		key = dest+"/"+kind
 	var remote: Dictionary = interfaces[dest]
-	var other: String = remote.zone
+	var other: String = zone_of(dest)
 	var route := [zone]
 	if zone!=other or public:
 		if not public and (segments[zone].via!="exchange" or segments[other].via!="exchange"):
@@ -194,6 +210,9 @@ func evaluate(src: String, target: String, kind := "") -> Dictionary:
 			return {"state":"unreachable"}
 		rate = mini(rate,segments[hop].capacity)
 		delay += segments[hop].delay
+	if src=="link/machine-"+str(registry.meta.seed):
+		rate = mini(rate,wifi.speed()*122)
+		delay += (100-wifi.nearby[wifi.joined])/3
 	var peer: String = "arc" if public else zone
 	for pair in [[src,"out","arc" if public else other],[zone,"out","arc" if public else other],[other,"in",peer],[dest,"in",peer]]:
 		var denied := permits(pair[0],pair[1],pair[2],kind)

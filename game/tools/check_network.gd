@@ -33,7 +33,7 @@ func benchmark():
 		var built := Time.get_ticks_usec()
 		var token := ""
 		for i in 1000:
-			token = net.resolve(net.player,"beacon.reed")
+			token = net.resolve(net.player,net.wifi.domains.keys()[0])
 		var resolved := Time.get_ticks_usec()
 		for i in 1000:
 			net.evaluate(net.player,token)
@@ -51,11 +51,17 @@ func benchmark():
 			(loaded-saved)/1000.0,FileAccess.get_file_as_bytes(SLOT).size()])
 		DirAccess.remove_absolute(SLOT)
 
+func shot(name):
+	await process_frame
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("res://.godot")
+	check(root.get_texture().get_image().save_png("res://.godot/"+name+".png")==OK,name)
+
 func graphical(args):
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	if "--resume" in args:
-		check(game.sim.load_slot(SLOT) and game.sim.command("cat report").contains("Lantern") and game.sim.command("hosts").contains("Lantern") and game.sim.command("cat notes/drop").contains("key") and game.sim.layout().home!="","network: restart with files, records and layout")
+		check(game.sim.load_slot(SLOT) and game.sim.command("cat report").contains("Lantern") and game.sim.command("hosts").contains("Lantern") and game.sim.network.wifi.lesson==8 and game.sim.network.wifi.mode=="guided","restart and restore")
 		DirAccess.remove_absolute(SLOT)
 		return
 	game.start(false)
@@ -63,25 +69,81 @@ func graphical(args):
 	await physics_frame
 	game.interact()
 	var desk = game.desk
+	var n = desk.pc.network
+	var w = n.wifi
+	game.sim.command("training start")
+	desk.tray.pressed.emit()
+	await process_frame
+	var panel = desk.windows.Network.get_child(0).get_child(1).get_child(0)
+	check(w.lesson==1 and panel.list.item_count==w.available().size(),"tray and manager")
+	await shot("manager")
+	panel.set_mode("standard")
+	var standard = game.sim.command("ping missing.example")
+	panel.set_mode("unassisted")
+	check(standard.contains("Check") and not game.sim.command("ping missing.example").contains("Check"),"assistance settings")
+	panel.set_mode("guided")
+	panel.connect_button.pressed.emit()
+	await physics_frame
+	check(w.joined=="" and desk.tray.tooltip_text.contains("Disconnected"),"disconnect")
+	panel.connect_button.pressed.emit()
+	for i in 36:
+		await physics_frame
+	check(w.joined==w.home,"reconnect")
+	var guest := ""
+	for id in w.available():
+		if w.aps[id].security=="Open":
+			guest = id
+		elif id!=w.home:
+			panel.select(w.available().find(id))
+			panel.password.text = "wrong"
+			panel.toggle()
+			check(w.joined==w.home and panel.feedback.text.contains("Incorrect"),"reject password")
+			break
+	for id in w.available():
+		if w.aps[id].security=="Open" and w.aps[id].internet:
+			guest = id
+			break
+	panel.select(w.available().find(guest))
+	panel.toggle()
+	for i in 36:
+		await physics_frame
+	panel.refresh()
+	check(guest!="" and w.joined==guest and panel.summary.text.contains(w.leases[w.zone()]),"guest lease")
+	desk.close("Network")
+	await process_frame
+	desk.launch("Network")
 	desk.launch("Terminal")
 	var field = desk.inputs.Terminal
-	for cmd in ["netinfo","resolve beacon.reed","recon","probe beacon.reed","probe beacon.reed > report","reach absent","hosts","netlog"]:
-		field.text = cmd
-		field.text_submitted.emit(cmd)
-		await process_frame
-	var output: String = field.get_parent().get_parent().output.get_parsed_text()
-	check(output.contains("No record") and output.contains("Lantern") and not output.contains("srv-directory"),"network: graphical console")
+	var terminal = field.get_parent().get_parent()
+	var name: String = w.domains.keys()[0]
+	for cmd in ["ip addr","ip route","nslookup "+name,"recon"]:
+		terminal.submit(cmd)
+	await process_frame
+	for code in [KEY_UP,KEY_ENTER,KEY_ENTER]:
+		preload("../tests/computer_checks.gd").key(code)
+		preload("../tests/computer_checks.gd").key(code,false)
+	await shot("selector")
+	desk.minimize("Terminal")
+	desk.focus("Terminal")
+	check(terminal.menu.has_focus() and terminal.stage=="actions" and w.lesson==5,"keyboard target selection")
+	for code in [KEY_DOWN,KEY_ENTER,KEY_ESCAPE,KEY_ESCAPE,KEY_ESCAPE]:
+		preload("../tests/computer_checks.gd").key(code)
+		preload("../tests/computer_checks.gd").key(code,false)
+	check(w.lesson==6 and field.has_focus() and game.mode=="desktop","inspect and escape")
+	preload("../tests/computer_checks.gd").key(KEY_UP)
+	preload("../tests/computer_checks.gd").key(KEY_UP,false)
+	check(field.text=="recon","ordinary history after selector")
+	for cmd in ["ping missing.example","probe "+name+" > report","hosts","ip addr"]:
+		terminal.submit(cmd)
+	check(w.lesson==8,"lesson progression")
+	await shot("console")
 	desk.launch("Files")
 	var docs = desk.docs
 	for i in docs.list.item_count:
 		if docs.list.get_item_metadata(i).ends_with("/report"):
 			docs.list.item_activated.emit(i)
-	check(docs.text.text.contains("Lantern"),"network: report opened from Files")
+	check(docs.text.text.contains("Lantern"),"report opened from Files")
 	desk.launch("System")
-	await process_frame
-	desk.focus("Terminal")
-	await RenderingServer.frame_post_draw
-	DirAccess.make_dir_recursive_absolute("res://.godot")
-	check(root.get_texture().get_image().save_png("res://.godot/network.png")==OK,"network: screenshot")
+	await shot("system")
 	game.walk()
-	check(game.sim.save_slot(SLOT),"network: graphical save")
+	check(game.sim.save_slot(SLOT),"graphical save")

@@ -2,9 +2,9 @@
 
 The offline Godot 4.8 project in `game/` is the official PBHE foundation.
 
-## Phase 2.3C owner playtest
+## Phase 2.3C.1 owner playtest
 
-Open Reed Terminal and try `nethelp guided`, `recon` and `probe beacon.reed > ~/notice`. Open notice in Files. See the [network guide](NETWORK.md) for the full workflow.
+Click the Wi-Fi bars beside the Reed clock. Open Training and select Guided, then follow the instructions in Terminal. See the [network guide](NETWORK.md) for the full workflow.
 
 See the [Reed OS guide](COMPUTER.md) for desktop controls, command examples, migration and tests.
 
@@ -23,9 +23,9 @@ flatpak run org.godotengine.Godot --path game
 ## Scope and provisional choices
 
 - `game/project.godot` launches `main.tscn` with the Compatibility renderer. All room geometry and lighting are built locally in `scripts/room.gd`. No asset downloads or services are needed.
-- `scripts/ui/main.gd` handles menus, input, movement and laptop entry. The desktop in `scripts/ui/desktop.gd` supports Terminal, Files, Editor and System. Settings last for this session. Master volume controls the audio bus but this build has no sound content.
+- `scripts/ui/main.gd` handles menus, input, movement and laptop entry. The desktop in `scripts/ui/desktop.gd` supports Network, Terminal, Files, Editor and System. Network assistance is saved with the world. General settings last for this session. Master volume controls the audio bus but this build has no sound content.
 - `scripts/sim/world.gd` holds the seeded operator and device IDs, persistent virtual computers and clock. Adjust `rate` there to change the default 60 simulated seconds per real second. Physics updates advance time while walking and using the laptop.
-- One manual save replaces the previous slot in Godot application data (`user://residence.save`, JSON version 5, including the generated world and whether you are indoors; see WORLD.md). Save before returning to the menu. View direction and open windows reset. Missing or invalid saves disable loading.
+- One manual save replaces the previous slot in Godot application data (`user://residence.save`, JSON version 6, including the generated world and whether you are indoors; see WORLD.md). Save before returning to the menu. View direction and open windows reset. Missing or invalid saves disable loading.
 - Phase 2.2D adds an outdoor neighbourhood. Look at your front door and press **E** to leave; press **E** on the tan door to return. Other doors are locked.
 - Run `flatpak run org.godotengine.Godot --headless --path game --script res://tests/run.gd --quit-after 3000` from the repository root. Require `Failures: 0` and no script errors. Tests write separate temporary slots.
 - The owner verified launch, saving, terminal commands and fullscreen. Performance, Windows and Linux/Windows exports remain unverified. No export presets are included.

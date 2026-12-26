@@ -2,6 +2,11 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+### Phase 2.3C.1
+- Added offline IPv4 addressing, scoped leases, wireless coverage and profiles, Network Manager and a taskbar indicator.
+- Added interactive discovery, familiar terminal aliases, service reports, readable logs and eight guided objectives.
+- Save v6 migrates v5 observations and retains assistance and wireless state. Human playtesting remains pending.
+
 ### Phase 2.3C
 - Added the fictional Reed exchange, scoped names, ordered policies, services, timed sessions and bounded activity records.
 - Added network commands, manuals, assistance levels, report redirection and a System panel section.
