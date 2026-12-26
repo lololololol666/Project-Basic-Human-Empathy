@@ -1,8 +1,8 @@
 # Architecture
-Status: proposed, not implemented. GAME_DESIGN.md governs experience.
+Phase 2.1 implements the subset described in README.md. Remaining systems are proposals. GAME_DESIGN.md governs experience.
 
 ## Runtime
-Evaluate Godot 4 stable with GDScript and compatibility renderer for lightweight Linux/Windows exports. Pin a tested version after a feasibility spike. Standalone offline-first game. Preserve the historical Python prototype separately if source becomes available; do not assume migration compatibility.
+The official PBHE foundation is the offline Godot 4.8 Stable project in game/, using GDScript and the Compatibility renderer. Linux and Windows exports remain validation targets.
 
 ## Boundaries
 Presentation (3D scenes, OS UI, audio) sends typed commands to authoritative simulation. Simulation validates commands, updates state and emits events. UI consumes player-visible projections only. No game terminal command executes host shell commands, accesses arbitrary host files, scans real networks or deploys malware. Fictional network addresses and sites never resolve externally. Optional AI provider is a separate opt-in adapter with restricted data and no tool execution.
@@ -20,10 +20,10 @@ Presentation (3D scenes, OS UI, audio) sends typed commands to authoritative sim
 - UI: desktop windows, terminal, browser, mail, file explorer, settings and accessible alerts; no hidden-state leakage.
 
 ## Proposed layout
-game/project.godot, game/scenes/, game/scripts/sim/, game/scripts/ui/, game/scripts/ai/, game/data/, tests/, docs/, legacy/ (only verified historical source). Keep assets licensed and document provenance.
+game/project.godot, game/scenes/, game/scripts/sim/, game/scripts/ui/, game/scripts/ai/, game/data/, game/tests/, docs/. Keep assets licensed and document provenance.
 
 ## Tests and invariants
 Seed reproducibility; valid references; permission checks; no host command execution; no external network access by simulated tools; agent cannot act on unknown evidence; no alert without observable event; clock advances once per tick; economy balances reconcile; save/load round trip; invalid LLM output rejected; offline fallback. Add headless tests and manual Linux/Windows export smoke tests. Benchmark representative 10–35 NPC worlds before increasing scale. No performance claims until measured.
 
 ## Decisions pending
-Godot version, save format, tick rate, pause behavior, renderer benchmarks, provider choice and migration approach require implementation evidence. Prefer simple data structures over premature distributed services.
+Long-term save format, tick rate, renderer benchmarks and provider choice require implementation evidence. Prefer simple data structures over premature distributed services.
