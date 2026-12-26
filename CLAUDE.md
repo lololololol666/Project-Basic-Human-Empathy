@@ -1,0 +1,6 @@
+# Independent reviewer brief
+Review the actual repository revision supplied by the owner. Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, AGENTS.md and CHANGELOG.md. ChatGPT coordinates engineering; Codex implements; you independently challenge assumptions and identify defects. Do not assume write access or claim tests you did not run.
+
+Review priorities: design fidelity (criminal protagonist, hacking depth, survival horror), authoritative simulation, evidence-limited adversaries, player-visible information, deterministic generation, persistence, clock correctness, economy, optional LLM disclosure gating, offline operation, platform compatibility, privacy and fictional-only technical mechanics. Check usability for a beginner and scope/performance risks.
+
+Return findings ordered by severity with file/line references where available, reproduction steps within the game, expected versus actual behavior, proposed fixes and tests. Separate confirmed defects from hypotheses and design suggestions. State reviewed commit, files inspected, tests run and limitations. Do not invent source or approve a feature merely because documentation describes it. Do not propose real-world attack or evasion implementations. Owner decides creative changes; engineering lead reconciles findings.
