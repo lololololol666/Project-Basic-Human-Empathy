@@ -1,8 +1,8 @@
 # Architecture
-Status: proposed, not implemented. GAME_DESIGN.md governs experience.
+Phase 2.1 implements the subset described in README.md. Remaining systems are proposals. GAME_DESIGN.md governs experience.
 
 ## Runtime
-Evaluate Godot 4 stable with GDScript and compatibility renderer for lightweight Linux/Windows exports. Pin a tested version after a feasibility spike. Standalone offline-first game. Preserve the historical Python prototype separately if source becomes available; do not assume migration compatibility.
+Phase 2.1 uses Godot 4.8 Stable with GDScript and compatibility renderer for lightweight Linux/Windows exports. Pin a tested version after a feasibility spike. Standalone offline-first game. Keep the historical Python prototype separate in Slaiclind-Phase1/; do not assume migration compatibility.
 
 ## Boundaries
 Presentation (3D scenes, OS UI, audio) sends typed commands to authoritative simulation. Simulation validates commands, updates state and emits events. UI consumes player-visible projections only. No game terminal command executes host shell commands, accesses arbitrary host files, scans real networks or deploys malware. Fictional network addresses and sites never resolve externally. Optional AI provider is a separate opt-in adapter with restricted data and no tool execution.

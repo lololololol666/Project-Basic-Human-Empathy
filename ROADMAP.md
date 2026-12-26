@@ -2,7 +2,7 @@
 Milestones are scope gates, not promised dates.
 
 ## Phase 1: historical prototype
-Owner reported successful local Python prototype installation, dashboard and terminal operation, introductory archive mission, save persistence, Windows record installation and one-way lab connectivity. Source is not present on main at documentation creation. Preserve verified source if supplied. Known feedback: confusing navigation, unclear Windows packaging, possible clock discrepancy. Superseded as the intended final game experience.
+Owner reported successful local Python prototype installation, dashboard and terminal operation, introductory archive mission, save persistence, Windows record installation and one-way lab connectivity. Source is preserved in Slaiclind-Phase1/. Known feedback: confusing navigation, unclear Windows packaging, possible clock discrepancy. Superseded as the intended final game experience.
 
 ## Phase 2: immersive foundations
 1. Godot feasibility spike: minimal low-poly room, laptop interaction, Linux/Windows exports, measured performance.
