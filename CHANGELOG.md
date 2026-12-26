@@ -2,6 +2,12 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+### Added (Phase 2.2A-2.2C)
+- Seeded persistent world: people, one corporation, properties, devices, accounts, relationships, records and schedules, with validation, developer tools and tests (WORLD.md).
+### Changed
+- Save format 2 stores the world. Phase 2.1 saves migrate; original kept.
+### Fixed
+- Saving over a damaged or incompatible save now keeps a copy of it first.
 ### Design
 - Revised direction to standalone low-poly hacking immersive sim and survival horror.
 - Added design, architecture, roadmap, engineering and independent review documents.
