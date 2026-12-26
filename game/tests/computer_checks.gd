@@ -51,6 +51,7 @@ static func run(check: Callable):
 	check.call(not restored.load_slot(SLOT) and JSON.stringify(restored.snapshot())==before,"reject inconsistent laptop account")
 	var old := w.snapshot()
 	old.erase("computers")
+	old.erase("network")
 	old.version = 3
 	old.device.cwd = home+"/notes"
 	w.go_outside()

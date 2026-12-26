@@ -25,6 +25,9 @@ See WORLD.md for the schema, generation stages, seed rules, persistence, validat
 ## Computer simulation
 See [COMPUTER.md](COMPUTER.md) for the registry-backed sessions, mutable virtual files, command handlers, window manager and v4 save contract.
 
+## Simulated networking
+World owns the [Reed exchange](NETWORK.md). Registry devices share its routing, service and connection model. Terminal and System use the same limited observations.
+
 ## Proposed layout
 game/project.godot, game/scenes/, game/scripts/sim/, game/scripts/ui/, game/scripts/ai/, game/data/, game/tests/, docs/. Keep assets licensed and document provenance.
 

@@ -2,6 +2,12 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+### Phase 2.3C
+- Added the fictional Reed exchange, scoped names, ordered policies, services, timed sessions and bounded activity records.
+- Added network commands, manuals, assistance levels, report redirection and a System panel section.
+- Save v5 preserves the network and observed information. Older saves initialize networking from their world.
+- Godot 4.8 Flatpak passed 154 headless checks. Scripted graphical report and restart checks passed. Owner verification remains pending.
+
 ### Phase 2.3A–2.3B
 - Added Reed OS window management, Terminal, Files, Editor and System using independent registry device sessions.
 - Added mutable files, permissions, history, simulated hardware and processes. Save v4 migrates versions 1–3.

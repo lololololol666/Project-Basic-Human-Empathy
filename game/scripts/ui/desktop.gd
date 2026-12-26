@@ -155,12 +155,16 @@ func launch(app: String):
 		"Files": docs.files(body)
 		"Editor": docs.editor(body)
 		"System":
-			var info := label(body,"")
-			info.add_theme_font_override("font",mono)
+			var info := RichTextLabel.new()
+			info.size_flags_vertical = SIZE_EXPAND_FILL
+			body.add_child(info)
+			info.add_theme_font_override("normal_font",mono)
 			var refresh := func():
 				info.text = "  "+pc.OS_NAME+"   /   "+pc.device.category+"   •   CPU rating "+str(pc.hardware.cpu)+"\n"
 				for cmd in ["hostname","id","date","uptime","df","free","ps"]:
 					info.text += "\n  "+pc.shell.info(pc,world.device,cmd,[],world.clock())
+				for cmd in ["netinfo","connections","hosts"]:
+					info.text += "\n\n"+cmd.to_upper()+"\n"+pc.shell.Net.render(pc.network,cmd,[])
 			refresh.call()
 			var timer := Timer.new()
 			body.add_child(timer)

@@ -122,3 +122,7 @@ hardware is unmeasured.
 ## Save version 4
 
 [Reed OS](COMPUTER.md) adds device state while retaining the registry and physical location from version 3.
+
+## Save version 5
+
+The [Reed exchange](NETWORK.md) binds segments to existing properties and departments, and interfaces and services to device IDs. Older worlds acquire this layer on load.

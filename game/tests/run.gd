@@ -54,6 +54,7 @@ func run():
 	check(not copy.load_slot(TEST_SLOT), "missing save")
 	WorldChecks.run(check)
 	Computers.run(check)
+	preload("network_checks.gd").run(check)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	check(game.mode == "menu","startup")

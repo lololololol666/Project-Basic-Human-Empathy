@@ -4,7 +4,9 @@ const Generator = preload("population/generator.gd")
 const Validator = preload("population/validator.gd")
 const Layout = preload("layout.gd")
 const Computer = preload("computer.gd")
-const SAVE_VERSION := 4
+const Network = preload("network.gd")
+const SAVE_VERSION := 5
+var network
 ## Where the player stands just inside the front door.
 const INDOOR_ENTRY := Vector3(1.8, 0, 2.2)
 const MAX_SAVE_BYTES := 8 * 1024 * 1024
@@ -38,6 +40,11 @@ func ensure_world(population := Generator.DEFAULT_POPULATION) -> bool:
 		if candidate.is_empty() or not Validator.validate(candidate).is_empty():
 			return false
 		registry = candidate
+	if not network:
+		var net := Network.new()
+		if not net.generate(registry,seconds):
+			return false
+		network = net
 	return true
 
 ## Physical positions of the registry's properties (derived, cached, not saved).
@@ -58,6 +65,8 @@ func go_home():
 func advance(delta: float):
 	if not paused and delta > 0:
 		seconds += delta * rate
+		if network:
+			network.advance(seconds)
 
 func clock() -> String:
 	var minutes := int(seconds / 60)
@@ -76,6 +85,7 @@ func computer(id := "", fresh := true):
 	var pc = machines.get(id)
 	if pc:
 		pc.now = seconds
+		pc.network = network
 	return pc
 
 func command(line: String) -> String:
@@ -88,7 +98,7 @@ func snapshot() -> Dictionary:
 	for id in machines:
 		states[id] = machines[id].snapshot()
 	return {"version":SAVE_VERSION, "seed":world_seed, "player":identity, "device":device,
-		"computers":states, "seconds":seconds, "area":area, "position":[location.x, location.y, location.z],
+		"network":network.snapshot(), "computers":states, "seconds":seconds, "area":area, "position":[location.x, location.y, location.z],
 		"world":registry}
 
 func save_slot(path := SLOT) -> bool:
@@ -158,7 +168,7 @@ func load_slot(path := SLOT) -> bool:
 	if parser.parse(file.get_as_text()) != OK:
 		return false
 	var data = parser.data
-	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0, 4.0]:
+	if not data is Dictionary or not numeric(data.get("version")) or data.version not in [1.0, 2.0, 3.0, 4.0, 5.0]:
 		return false
 	var key = data.get("seed")
 	var elapsed = data.get("seconds")
@@ -202,7 +212,15 @@ func load_slot(path := SLOT) -> bool:
 		loaded = stored
 	candidate.registry = loaded
 	candidate.seconds = elapsed
-	if data.version == SAVE_VERSION:
+	if not candidate.ensure_world():
+		return false
+	candidate.network.now = elapsed
+	if data.version==SAVE_VERSION:
+		if not candidate.network.restore(_whole(data.get("network"))):
+			return false
+	elif data.has("network"):
+		return false
+	if data.version >= 4:
 		var states = data.get("computers")
 		if not states is Dictionary or not states.has(laptop.id):
 			return false
@@ -224,6 +242,7 @@ func load_slot(path := SLOT) -> bool:
 		return false
 	_init(int(key))
 	machines = candidate.machines
+	network = candidate.network
 	_layout = {}
 	registry = loaded
 	loaded_version = int(data.version)

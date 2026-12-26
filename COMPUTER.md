@@ -40,7 +40,7 @@ These are provisional speeds.
 - Use single or double quotes for spaces, `~` for home, `.` for here and
   `..` for parent. Absolute paths start at the virtual root. Names are
   case sensitive. The parser accepts one command of up to 1024 characters.
-  Only echo redirects. No pipes, wildcard expansion, escapes, substitution,
+  Echo and [network commands](NETWORK.md) redirect. No pipes, wildcard expansion, escapes, substitution,
   scripting, executable loading or remote sessions.
 - **Help and session** — `help`, `man COMMAND` (usage), `history`, `clear`, `exit`.
 - **Navigation** — `pwd`, `cd [dir]`, `ls [dir]`, `tree [dir]`.
@@ -79,13 +79,13 @@ an authorized account and device before invoking handlers. For acquired files,
 extend the versioned node schema and copy validation with provenance before
 adding any transfer mechanism.
 
-Save v4 stores only initialized device states under computers by registry ID.
+Save v5 includes networking and stores only initialized device states under computers by registry ID.
 The player entry is mandatory. A saved filesystem is validated and restored
 without reseeding deleted files. Versions 1–3 initialize the previously fixed
 filesystem on migration. V1 generates its missing world, v2 and v3 retain the
 registry, v3 retains outdoor position. Loading alone does not upgrade disk data.
 The first overwrite keeps a .vN.bak alongside the rolling backup. Earlier builds
-cannot read v4. The whole save has an 8 MiB limit including JSON metadata.
+cannot read v5. The whole save has an 8 MiB limit including JSON metadata.
 Large numbers of modified devices can reach that limit before local disks fill.
 If saving fails, reduce stored data and retry before quitting.
 

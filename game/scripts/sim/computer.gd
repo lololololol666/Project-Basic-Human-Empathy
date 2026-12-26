@@ -4,6 +4,7 @@ signal changed
 const OS_NAME = "Reed OS 1.0"
 const APPS = {"Terminal":32, "Files":48, "Editor":64, "System":24}
 const TIERS = {"basic":1, "standard":2, "advanced":3}
+var network
 var device: Dictionary
 var account: Dictionary
 var home: String
