@@ -116,6 +116,9 @@ func start(restore: bool):
 	if restore and not next.load_slot():
 		menu(false,"Could not load save.")
 		return
+	if not next.ensure_world():
+		menu(false,"Could not create the world.")
+		return
 	sim = next
 	folder = sim.device.cwd
 	history = "Type help for local commands."

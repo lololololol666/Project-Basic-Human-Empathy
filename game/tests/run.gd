@@ -1,6 +1,7 @@
 extends SceneTree
 
 const World = preload("../scripts/sim/world.gd")
+const WorldChecks = preload("world_checks.gd")
 const TEST_SLOT = "user://phase21-test.save"
 var failures := 0
 
@@ -47,6 +48,7 @@ func run():
 	DirAccess.remove_absolute(TEST_SLOT + ".bak")
 	DirAccess.remove_absolute(TEST_SLOT)
 	check(not copy.load_slot(TEST_SLOT), "missing save")
+	WorldChecks.run(check)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	check(game.mode == "menu","startup")
@@ -54,6 +56,7 @@ func run():
 	await physics_frame
 	await physics_frame
 	check(game.ray.get_collider() == game.room.laptop,"laptop in reach")
+	check(game.sim.registry.meta.population == 24, "new game generates world")
 	for app in ["Launcher","Terminal","Files","Settings"]:
 		game.desktop(app)
 		var t = game.sim.seconds

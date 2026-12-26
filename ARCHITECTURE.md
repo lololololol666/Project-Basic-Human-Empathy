@@ -19,6 +19,9 @@ Presentation (3D scenes, OS UI, audio) sends typed commands to authoritative sim
 - Persistence: versioned saves, atomic writes, backups, seed and RNG state, event queue, simulation time and entity state. Keep secrets and saves out of Git.
 - UI: desktop windows, terminal, browser, mail, file explorer, settings and accessible alerts; no hidden-state leakage.
 
+## Implemented: world foundation
+See WORLD.md for the schema, generation stages, seed rules, persistence and validation.
+
 ## Proposed layout
 game/project.godot, game/scenes/, game/scripts/sim/, game/scripts/ui/, game/scripts/ai/, game/data/, game/tests/, docs/. Keep assets licensed and document provenance.
 
