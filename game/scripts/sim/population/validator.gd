@@ -140,7 +140,8 @@ static func _references(data: Dictionary, errors: PackedStringArray):
 			_need(errors, people.has(property.owner_id), id + ": bad owner")
 			if property.type != "commercial" and people.has(property.owner_id):
 				_need(errors, people[property.owner_id].residence_id == id, id + ": owner lives elsewhere")
-		_need(errors, property.plot.size() == 2 and property.plot.all(func(v): return v is int and v >= 0),
+		_need(errors, property.plot.size() == 2 and property.plot.all(func(v): return v is int and v >= 0)
+			and property.plot[0] < 16 and property.plot[1] < 1024,
 			id + ": bad plot")
 		_need(errors, not plots.has(str(property.plot)) and not addresses.has(property.address), id + ": duplicate location")
 		plots[str(property.plot)] = true
