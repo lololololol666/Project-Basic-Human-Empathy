@@ -65,8 +65,8 @@ Godot 4.8 stable headless, Linux container, 1 core Xeon 2.30 GHz, 20 seeds.
 - Department headcounts are even; names come from a small pool.
 - Every building is owned by a resident or the corporation; no rent yet.
 - Phase 2.1 builds cannot read version 2 saves and can overwrite them.
-- Future: device file systems attach by device ID; authentication by account ID;
-  per-agent knowledge must be stored separately from this truth data.
+- Device filesystems now attach by device ID (see COMPUTER.md). Authentication remains future work.
+  Per-agent knowledge must be stored separately from this truth data.
 
 # Physical world (Phase 2.2D)
 
@@ -118,3 +118,7 @@ Godot 4.8 stable headless, Linux container, 1 core Xeon 2.30 GHz. Medians of 7 s
 Default population in the full game scene (3 runs): menu instantiation about 57 ms,
 new game 3.5 ms, first exit 1.4-1.7 ms. These exclude GPU work; frame rate on real
 hardware is unmeasured.
+
+## Save version 4
+
+[Reed OS](COMPUTER.md) adds device state while retaining the registry and physical location from version 3.

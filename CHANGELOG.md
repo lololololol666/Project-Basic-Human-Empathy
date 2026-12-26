@@ -2,6 +2,12 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+### Phase 2.3A–2.3B
+- Added Reed OS window management, Terminal, Files, Editor and System using independent registry device sessions.
+- Added mutable files, permissions, history, simulated hardware and processes. Save v4 migrates versions 1–3.
+- Increased walking speed from 2.7 to 3.3 m/s and added Left Shift to run at 5.8 m/s.
+- Godot 4.8 Flatpak passed 123 headless checks. Scripted graphical input and restart checks passed. Human playtest pending.
+
 ### Added (Phase 2.2D)
 - Explorable flat neighbourhood built from registry properties; working front door; layout, collision, transition and persistence tests.
 ### Changed
