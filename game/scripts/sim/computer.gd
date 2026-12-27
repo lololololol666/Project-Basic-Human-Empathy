@@ -17,6 +17,7 @@ var boot := 0.0
 var serial := 0
 var error := ""
 var shell = preload("shell.gd").new()
+const Wireless = preload("wireless.gd")
 
 func _init(registry: Dictionary, id: String, user: Dictionary, stamp: float, fresh := true):
 	device = registry.devices[id]
@@ -34,6 +35,10 @@ func _init(registry: Dictionary, id: String, user: Dictionary, stamp: float, fre
 		for suffix in ["","/Desktop","/Downloads","/Documents","/Pictures","/notes"]:
 			_put(home + suffix,null,user.id,700)
 		if user.user_id == registry.meta.player_id:
+			_put("/usr/share",null,"system",755)
+			_put("/usr/share/wordlists",null,"system",755)
+			for list in Wireless.WORDLISTS:
+				_put("/usr/share/wordlists/"+list+".txt",Wireless.lines(list),"system",644)
 			_put(home+"/readme","No handler. No salary. Pick your own jobs.\nSee notes/drop.",user.id,600)
 			_put(home+"/notes/drop","Someone left a second key under the mat. I live alone.",user.id,600)
 		else:

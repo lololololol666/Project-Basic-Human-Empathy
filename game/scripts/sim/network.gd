@@ -26,6 +26,8 @@ func disconnect_wifi():
 	wifi.pending = ""
 
 func join_wifi(id: String, password := "") -> String:
+	if wifi.tools.monitor:
+		return "Unavailable: wlan0 is in monitor mode (airmon-ng stop wlan0mon)"
 	if not wifi.active(id) or disabled.has(player):
 		return "Network unavailable"
 	if wifi.aps[id].security!="Open" and not wifi.profiles.has(id) and password!=wifi.keys[id]:
@@ -99,6 +101,7 @@ func request(src: String, target: String, category: String, kib := 0) -> Diction
 
 func advance(stamp: float):
 	now = stamp
+	wifi.tick(self,stamp)
 	if wifi.pending!="" and stamp>=wifi.ready:
 		if wifi.active(wifi.pending) and not disabled.has(player):
 			wifi.joined = wifi.pending

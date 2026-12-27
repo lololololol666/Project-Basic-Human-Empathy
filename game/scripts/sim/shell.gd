@@ -2,10 +2,13 @@ extends RefCounted
 
 # usage, minimum arguments, maximum arguments, handler
 const Net = preload("net_console.gd")
+const Air = preload("air.gd")
 const COMMANDS = {
 	"ip":["addr|route",1,1,"network"],"ipconfig":["",0,0,"network"],"route":["",0,0,"network"],
 	"ping":["name",1,1,"network"],"nslookup":["name",1,1,"network"],"netstat":["",0,0,"network"],
-	"airscan":["",0,0,"network"],
+	"airmon-ng":["[start|stop interface] [channel]",0,3,"air"], "airodump-ng":["[options] wlan0mon",0,9,"air"],
+	"aireplay-ng":["--deauth N -a AP wlan0mon",0,9,"air"], "aircrack-ng":["[-w list] file.cap",0,7,"air"],
+	"jobs":["",0,0,"air"], "fg":["[%N]",0,1,"air"], "kill":["%N",1,1,"air"],
 	"netinfo":["",0,0,"network"], "routes":["",0,0,"network"], "resolve":["name",1,1,"network"],
 	"reach":["name",1,1,"network"], "recon":["category",1,1,"network"], "probe":["name",1,1,"network"],
 	"hosts":["",0,0,"network"], "connections":["",0,0,"network"], "netlog":["",0,0,"network"],
@@ -78,7 +81,7 @@ func run(pc, session: Dictionary, line: String, clock: String) -> String:
 	var op: String = words.pop_front()
 	if not COMMANDS.has(op):
 		error = "Unknown command. Type help."
-	elif redirect >= 0 and ((op!="echo" and not Net.MANUAL.has(Net.ALIAS.get(op,op))) or redirect<1 or redirect!=words.size()):
+	elif redirect >= 0 and ((op!="echo" and COMMANDS[op][3]!="network") or redirect<1 or redirect!=words.size()):
 		error = "Use echo or a network command > file or >> file"
 	else:
 		var spec: Array = COMMANDS[op]
@@ -105,10 +108,21 @@ func network(pc,_session,op,args,_clock) -> String:
 		return error
 	return Net.render(pc.network,op,args)
 
+func air(pc,session,op,args,_clock) -> String:
+	if pc.network.player!="link/"+pc.device.id:
+		error = "No local console"
+		return error
+	var tools = pc.network.wifi.tools
+	var result: String = tools.run(pc,session,op,args)
+	error = tools.error
+	return result
+
 func info(pc, session, op, args, clock) -> String:
 	match op:
 		"help": return "  ".join(COMMANDS.keys())+"\nUse man COMMAND for usage."
 		"man":
+			if Air.MANUAL.has(args[0]):
+				return Air.MANUAL[args[0]]
 			if Net.MANUAL.has(Net.ALIAS.get(args[0],args[0])):
 				return Net.MANUAL[Net.ALIAS.get(args[0],args[0])]
 			if COMMANDS.has(args[0]):

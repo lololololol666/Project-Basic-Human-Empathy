@@ -2,7 +2,10 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
-- Start offline. Replaced the selector and training course with fictional airscan echo tuning, key recovery and Network Manager switching. Start a new game for this build.
+### Wireless redesign
+- Replaced airscan and the tuning dial with simulated airmon-ng, airodump-ng, aireplay-ng and aircrack-ng: live tables, background jobs, virtual capture files and word lists, station presence from NPC schedules.
+- Kali-style terminal with inline two-line prompt.
+- One market per world (generator 2), with no market Wi-Fi. Start a new game.
 ### Phase 2.3C.1
 - Added offline IPv4 addressing, scoped leases, wireless coverage and profiles, Network Manager and a taskbar indicator.
 - Added interactive discovery, familiar terminal aliases, service reports, readable logs and eight guided objectives.

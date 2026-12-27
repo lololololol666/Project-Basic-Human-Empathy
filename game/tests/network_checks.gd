@@ -7,21 +7,152 @@ static func write(data):
 	file.store_string(JSON.stringify(data))
 	file.close()
 
-static func recover(r,id):
-	for step in 3:
-		for dial in 15:
-			if r.collect(id,dial):
-				break
+## Waits until the network has a connected device that will answer a deauth.
+static func victim(w, id) -> Dictionary:
+	var r = w.network.wifi
+	for attempt in 1440:
+		for s in r.stations(id,w.seconds):
+			if s.state!="asleep" and r.power(id)+s.offset>r.WEAK:
+				return s
+		w.advance(1)
+	return {}
+
+## The whole offline sequence, typed as terminal commands.
+static func recover(w, id) -> String:
+	var r = w.network.wifi
+	if r.recovered(id)!="":
+		return r.recovered(id)
+	var ap: Dictionary = r.aps[id]
+	var station := victim(w,id)
+	var tools = r.tools
+	for job in tools.jobs.keys():
+		tools.stop(job)
+	w.command("airmon-ng start wlan0")
+	w.command("airodump-ng -a %s --channel %d -w /tmp/c wlan0mon &" % [ap.bssid,ap.channel])
+	var file: String = tools.jobs[tools.serial].file
+	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
+	w.advance(4)
+	w.command("aircrack-ng -w /usr/share/wordlists/%s.txt %s &" % [r.secrets[id].list,file])
+	w.advance(9)
+	w.command("airmon-ng stop wlan0mon")
 	return r.recovered(id)
 
+static func workflow(check: Callable):
+	var markets := true
+	var viable := true
+	for seed_id in 40:
+		var sample := World.new(seed_id+1)
+		sample.ensure_world([10,24,100][seed_id%3])
+		var shops: Array = sample.registry.properties.values().filter(func(p): return p.type=="commercial")
+		var r = sample.network.wifi
+		markets = markets and shops.size()==1 and not r.aps.has(shops[0].id) and r.aps.values().all(func(a): return a.security=="WPA2")
+		var open: Array = r.available().filter(func(x): return r.secrets[x].list!="" and r.power(x)+6>r.WEAK and r.stations(x,sample.seconds).any(func(s): return s.state!="asleep"))
+		viable = viable and open.size()>=2
+	check.call(markets,"one market per world, with no market Wi-Fi")
+	check.call(viable,"two breakable networks with an awake device at the start (40 worlds)")
+	var w := World.new(37)
+	w.ensure_world()
+	var n = w.network
+	var r = n.wifi
+	var tools = r.tools
+	var id: String = r.available().filter(func(x): return r.secrets[x].list!="")[0]
+	var ap: Dictionary = r.aps[id]
+	var words := "/usr/share/wordlists/%s.txt" % r.secrets[id].list
+	check.call(w.command("ls /usr/share/wordlists").contains("orvel.txt") and w.command("cat "+words).contains(r.keys[id]),"air: word lists are real files")
+	check.call(w.command("airodump-ng wlan0mon").contains("not in monitor mode") and w.command("aireplay-ng --deauth 5 -a %s wlan0mon" % ap.bssid).contains("not found"),"air: monitor mode required")
+	check.call(w.command("airmon-ng start wlan0").contains("wlan0mon") and r.status(n)=="Monitor mode" and n.join_wifi(id,r.keys[id]).contains("monitor"),"air: monitor mode blocks Network Manager")
+	w.command("airodump-ng wlan0mon")
+	var hop: int = tools.foreground
+	var table: String = tools.screen(n,hop)
+	check.call(hop>0 and table.contains(ap.bssid) and table.contains(ap.ssid) and table.contains("STATION"),"air: live table")
+	check.call(not table.contains(r.keys[id]) and w.registry.people.values().all(func(p): return p.is_player or not table.contains(p.last+" ")),"air: table exposes no key or identity")
+	check.call(w.command("airodump-ng wlan0mon").contains("busy") and w.command("jobs").contains("airodump-ng"),"air: one capture at a time")
+	tools.stop(hop)
+	var station := victim(w,id)
+	var other: int = [1,6,11].filter(func(c): return c!=ap.channel)[0]
+	w.command("airodump-ng --channel %d wlan0mon &" % other)
+	check.call(w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac]).contains("but the AP uses channel"),"air: channel mismatch diagnosed")
+	w.command("kill %"+str(tools.serial))
+	w.command("airodump-ng -a %s --channel %d -w cap wlan0mon &" % [ap.bssid,ap.channel])
+	var file := "cap-01.cap"
+	check.call(w.command("cat "+file).begins_with("REEDCAP") and w.command("aircrack-ng -w %s %s" % [words,file]).contains("no ECHO"),"air: capture without handshake")
+	check.call(w.command("aireplay-ng --deauth 5 -a %s -c 00:00:00:00:00:00 wlan0mon" % ap.bssid).contains("0| 0 ACKs") and tools.pending.is_empty(),"air: absent station gives no ACKs")
+	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
+	w.paused = true
+	w.advance(10)
+	check.call(not w.command("cat "+file).contains("ECHO"),"air: nothing happens while paused")
+	w.paused = false
+	w.advance(4)
+	check.call(w.command("cat "+file).contains("ECHO "+ap.bssid) and tools.feed.any(func(m): return m.contains("Access echo")),"air: handshake saved to capture")
+	check.call(w.command("aircrack-ng "+file).contains("(1 handshake)"),"air: inspect capture")
+	w.command("echo wrong1234 > mine.txt")
+	w.command("aircrack-ng -w mine.txt "+file+" &")
+	w.advance(1)
+	check.call(r.recovered(id)=="" and tools.feed.back().contains("KEY NOT FOUND"),"air: wrong list fails")
+	w.command("echo \"REEDCAP 1\" > fake.cap")
+	w.command("echo NET %s %d x >> fake.cap" % [ap.bssid,ap.channel])
+	w.command("echo ECHO %s aa invalid >> fake.cap" % ap.bssid)
+	w.command("echo forged1999 > forged.txt")
+	var forged := w.command("aircrack-ng -w forged.txt fake.cap &")
+	w.advance(1)
+	check.call(forged.contains("No recorded Reed access echo") and r.recovered(id)=="" and r.solved.is_empty(),"air: forged capture grants nothing")
+	w.command("airmon-ng stop wlan0mon")
+	check.call(not tools.monitor and w.command("jobs")=="","air: monitor stop ends capture")
+	w.command("cp "+file+" /tmp/kept.cap")
+	var restored := World.new(0)
+	var loaded := w.save_slot(SLOT) and restored.load_slot(SLOT)
+	if loaded:
+		restored.command("aircrack-ng -w %s /tmp/kept.cap" % words)
+		restored.advance(9)
+	check.call(loaded and restored.network.wifi.recovered(id)==r.keys[id],"air: recorded echo remains usable after reload")
+	DirAccess.remove_absolute(SLOT)
+	w.command("aircrack-ng -w %s /tmp/kept.cap" % words)
+	var job: int = tools.foreground
+	w.advance(0.5)
+	check.call(job>0 and tools.screen(n,job).contains("keys tested") and tools.screen(n,job).contains("Current passphrase"),"air: progress output")
+	w.advance(9)
+	check.call(r.recovered(id)==r.keys[id] and tools.foreground==0 and tools.feed.back().contains("KEY FOUND! [ %s ]" % r.keys[id]),"air: copied capture cracked offline")
+	n.join_wifi(id,r.keys[id])
+	w.advance(1)
+	check.call(r.internet(n) and w.command("ping "+r.domains.keys()[0]).contains("Reachable"),"air: offline to online")
+	var passive := false
+	for seed_id in 10:
+		var sample := World.new(seed_id+1)
+		sample.ensure_world()
+		var s = sample.network.wifi
+		for x in s.available():
+			sample.command("airmon-ng start wlan0")
+			sample.command("airodump-ng --channel %d -w /tmp/p wlan0mon &" % s.aps[x].channel)
+			for minute in 1440:
+				sample.advance(1)
+				if s.tools.feed.any(func(m): return m.contains("Access echo")):
+					passive = true
+					break
+			sample.command("airmon-ng stop wlan0mon")
+			if passive:
+				break
+		if passive:
+			break
+	check.call(passive,"air: passive handshake when a device arrives home")
+	var strong: Array = r.available().filter(func(x): return r.secrets[x].list=="")
+	check.call(not strong.is_empty() and r.keys[strong[0]].length()==16,"air: some networks resist word lists")
+	var solvable := true
+	for seed_id in 15:
+		var sample := World.new(seed_id+100)
+		sample.ensure_world()
+		var s = sample.network.wifi
+		for x in s.available().filter(func(a): return s.secrets[a].list!="" and s.power(a)+6>s.WEAK):
+			solvable = solvable and recover(sample,x)==s.keys[x]
+	check.call(solvable,"air: every breakable network in 15 worlds can be opened by commands")
+
 static func wireless(check: Callable):
+	workflow(check)
 	var valid := true
 	for seed_id in 20:
 		var sample := World.new(seed_id+1)
 		sample.ensure_world()
 		var r = sample.network.wifi
-		valid = valid and r.available().any(func(id): return r.aps[id].echo and r.aps[id].internet)
-		valid = valid and r.available().all(func(id): return r.aps[id].security!="Open" or not r.aps[id].internet)
+		valid = valid and r.available().any(func(id): return r.secrets[id].list!="" and r.power(id)+6>r.WEAK)
 	check.call(valid,"generated worlds have viable protected neighbors without free internet")
 	var w := World.new(37)
 	w.ensure_world()
@@ -29,37 +160,26 @@ static func wireless(check: Callable):
 	var r = n.wifi
 	var name: String = r.domains.keys()[0]
 	check.call(not r.aps.has(r.home) and r.profiles.is_empty() and not n.online(n.player) and n.resolve(n.player,name)=="","offline start")
-	for id in r.available():
-		if r.aps[id].security=="Open":
-			n.join_wifi(id)
-			w.advance(1)
-			check.call(r.joined==id and not r.internet(n) and n.resolve(n.player,name)=="","open network is local only")
-			n.disconnect_wifi()
-	var targets = r.available().filter(func(id): return r.aps[id].echo)
-	var sealed = r.available().filter(func(id): return not r.aps[id].echo and r.aps[id].internet)[0]
-	check.call(recover(r,sealed)=="" and not r.fragments.has(sealed),"sealed signals resist collection")
+	var targets = r.available().filter(func(id): return r.secrets[id].list!="" and r.power(id)+6>r.WEAK)
 	var a = targets[0]
-	check.call(not r.collect(a,0) and r.recovered(a)=="","off peak rejected")
-	for dial in 15:
-		if r.collect(a,dial):
-			break
-	check.call(r.fragments[a]==1 and r.recovered(a)=="","partial evidence cannot reveal key")
-	var key = recover(r,a)
+	var key: String = recover(w,a)
+	# Monitor mode drops Wi-Fi, so gather the second key before connecting.
+	var second: String = recover(w,targets[1])
 	check.call(n.join_wifi(a,"wrong").contains("Incorrect") and not r.profiles.has(a) and r.joined=="","incorrect password")
 	check.call(key!="" and n.join_wifi(a,key)=="Connecting","recovered credential accepted")
 	w.advance(1)
 	check.call(r.internet(n) and w.command("ping "+name).contains("Reachable") and w.command("ip addr").contains(r.leases[a]),"online with lease and route")
 	var session = n.request(n.player,r.domains[name],"bulletin")
 	var b = targets[1]
-	check.call(n.join_wifi(b,key).contains("Incorrect") and r.joined==a,"failed switch preserves association")
-	n.join_wifi(b,recover(r,b))
+	check.call(n.join_wifi(b,key+"x").contains("Incorrect") and r.joined==a,"failed switch preserves association")
+	n.join_wifi(b,second)
 	w.advance(1)
 	check.call(session.state=="interrupted" and r.joined==b and r.internet(n) and w.command("route").contains(r.gateway()),"switch updates route and interrupts sessions")
 	n.disconnect_wifi()
 	check.call(not n.online(n.player) and n.join_wifi(a)=="Connecting","disconnect and reconnect saved profile")
 	w.advance(1)
 	var copy := World.new(2)
-	check.call(w.save_slot(SLOT) and copy.load_slot(SLOT) and copy.network.wifi.snapshot()==r.snapshot() and copy.network.wifi.internet(copy.network),"current save preserves evidence and connectivity")
+	check.call(w.save_slot(SLOT) and copy.load_slot(SLOT) and copy.network.wifi.snapshot()==r.snapshot() and copy.network.wifi.internet(copy.network),"current save preserves keys and connectivity")
 	DirAccess.remove_absolute(SLOT)
 
 static func run(check: Callable):
@@ -67,8 +187,8 @@ static func run(check: Callable):
 	var w := World.new(37)
 	w.ensure_world()
 	var n = w.network
-	var target_id = n.wifi.available().filter(func(id): return n.wifi.aps[id].echo)[0]
-	n.join_wifi(target_id,recover(n.wifi,target_id))
+	var target_id = n.wifi.available().filter(func(id): return n.wifi.secrets[id].list!="")[0]
+	n.join_wifi(target_id,recover(w,target_id))
 	w.advance(1)
 	var src: String = n.player
 	var copy := World.new(37)
@@ -143,13 +263,13 @@ static func run(check: Callable):
 	check.call(w.save_slot(SLOT) and copy.load_slot(SLOT) and copy.network.disabled.has(service) and copy.command("hosts")==seen and copy.network.sessions.is_empty() and copy.network.events.back().outcome=="interrupted","network: persistent state and session termination")
 	var good := w.snapshot()
 	var held := JSON.stringify(copy.snapshot())
-	for kind in ["lease","membership","fragment","address","binding","rule","log","observation","session"]:
+	for kind in ["lease","membership","solved","address","binding","rule","log","observation","session"]:
 		var broken = good.duplicate(true)
 		var net = broken.network
 		match kind:
 			"lease": net.wifi.leases[n.wifi.home] = "invalid"
 			"membership": net.wifi.joined = "missing"
-			"fragment": net.wifi.fragments[target_id] = 9
+			"solved": net.wifi.solved["missing"] = true
 			"address": net.fabric.interfaces[src].address = vault
 			"binding": net.fabric.services[service].interface = src
 			"rule": net.disabled["rule/unknown"] = true

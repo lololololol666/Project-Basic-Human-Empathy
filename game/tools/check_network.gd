@@ -73,44 +73,68 @@ func graphical(_args):
 	var r = n.wifi
 	desk.launch("Terminal")
 	var field = desk.inputs.Terminal
-	var terminal = field.get_parent().get_parent()
-	field.text = "airscan"
-	press(KEY_ENTER)
-	await process_frame
-	check(terminal.stage=="survey" and r.joined=="","launch offline")
-	if terminal.stage!="survey":
-		return
-	await shot("airscan")
-	terminal.pulse()
-	terminal.pulse()
-	var targets = r.available().filter(func(id): return r.aps[id].echo)
+	var terminal = field.get_meta("terminal")
+	var targets = r.available().filter(func(id): return r.secrets[id].list!="" and r.power(id)+6>r.WEAK)
 	for id in targets:
 		desk.focus("Terminal")
-		if terminal.stage=="inspect":
-			press(KEY_ESCAPE)
-		terminal.pulse()
-		for i in terminal.ids.size():
-			if terminal.ids[terminal.cursor]==id:
-				break
-			press(KEY_DOWN)
+		var ap: Dictionary = r.aps[id]
+		terminal.submit("airmon-ng start wlan0")
+		field.text = "airodump-ng wlan0mon"
 		press(KEY_ENTER)
+		await process_frame
+		check(terminal.live>0 and terminal.scan.visible,"live table opens")
+		for i in 60:
+			await physics_frame
+		terminal.pulse()
 		if id==targets[0]:
-			await shot("tuning")
-		for step in 3:
-			for i in 15:
-				press(KEY_LEFT)
-			for i in 15:
-				if r.resonance(id,terminal.dial)==100:
-					press(KEY_SPACE)
-					break
-				press(KEY_RIGHT)
-		check(r.recovered(id)!="","three fragments")
-		press(KEY_M)
+			await shot("airodump")
+		var stop := InputEventKey.new()
+		stop.keycode = KEY_C
+		stop.ctrl_pressed = true
+		stop.pressed = true
+		Input.parse_input_event(stop)
+		Input.flush_buffered_events()
+		await process_frame
+		check(terminal.live==0 and field.has_focus(),"Ctrl+C returns to prompt")
+		var station := Checks.victim(game.sim,id)
+		terminal.submit("airodump-ng -a %s --channel %d -w /tmp/c wlan0mon" % [ap.bssid,ap.channel])
+		var file: String = r.tools.jobs[r.tools.serial].file
+		var back := InputEventKey.new()
+		back.keycode = KEY_Z
+		back.ctrl_pressed = true
+		back.pressed = true
+		Input.parse_input_event(back)
+		Input.flush_buffered_events()
+		await process_frame
+		check(terminal.live==0 and not r.tools.jobs.is_empty(),"Ctrl+Z keeps capture running")
+		terminal.submit("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
+		for i in 240:
+			await physics_frame
+		terminal.pulse()
+		terminal.submit("aircrack-ng -w /usr/share/wordlists/%s.txt %s" % [r.secrets[id].list,file])
+		for i in 60:
+			await physics_frame
+		terminal.pulse()
+		if id==targets[0]:
+			await shot("aircrack")
+		for i in 500:
+			await physics_frame
+		terminal.pulse()
+		terminal.pulse()
+		check(r.recovered(id)!="" and terminal.live==0,"key recovered")
+		if id==targets[0]:
+			await shot("found")
+		terminal.submit("airmon-ng stop wlan0mon")
+		desk.launch("Network")
 		var panel = desk.wifi_panel
 		if panel==null:
-			check(false,"manager handoff")
+			check(false,"network manager")
 			return
-		check(panel.selected==id and panel.password.text==r.recovered(id),"credential handoff")
+		for i in panel.list.item_count:
+			if panel.list.get_item_metadata(i)==id:
+				panel.list.select(i)
+				panel.select(i)
+		check(panel.selected==id and panel.password.text==r.recovered(id),"key filled in Network Manager")
 		panel.password.text = "wrong"
 		panel.toggle()
 		check(panel.feedback.text.contains("Incorrect"),"reject incorrect")
@@ -128,10 +152,8 @@ func graphical(_args):
 		await physics_frame
 	check(r.internet(n),"reconnect")
 	desk.focus("Terminal")
-	press(KEY_ESCAPE)
-	press(KEY_ESCAPE)
 	press(KEY_UP)
-	check(field.has_focus() and field.text=="airscan","terminal history restored")
+	check(field.has_focus() and field.text.begins_with("airmon-ng stop"),"terminal history")
 	terminal.submit("ip addr")
 	terminal.submit("recon public")
 	await shot("online")

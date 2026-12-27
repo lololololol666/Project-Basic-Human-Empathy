@@ -13,7 +13,6 @@ const MANUAL = {
 	"netlog":"Recent local events only. No reply can mean a network or service is unavailable.",
 	"link":"Use link NAME https or link NAME smtp to request a session. No login is performed.",
 	"unlink":"End a local session by number, e.g. unlink 1.",
-	"airscan":"Select a signal with Up/Down and press Enter. Tune each echo with Left/Right and collect with Space.",
 	"ip":"ip addr shows your interface. ip route shows how traffic leaves the network."}
 
 static func stamp(seconds) -> String:
@@ -72,14 +71,13 @@ static func render(net, op: String, args: Array) -> String:
 	var src: String = net.player
 	var w = net.wifi
 	var lines := PackedStringArray()
-	var hint: String = " Check netinfo." if net.online(src) else " Run airscan or open Network."
+	var hint: String = " Check netinfo." if net.online(src) else " Connect with Network Manager (see airmon-ng --help)."
 	op = ALIAS.get(op,op)
 	if op=="ip":
 		if args[0] not in ["addr","route"]:
 			return MANUAL.ip
 		op = "routes" if args[0]=="route" else "netinfo"
 	match op:
-		"airscan": return MANUAL.airscan
 		"hosts":
 			for key in net.observations:
 				lines.append(known(net,key))
