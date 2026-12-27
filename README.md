@@ -54,7 +54,7 @@ flatpak run org.godotengine.Godot --path game
 ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣦⡝⢿⣿⢿⣫⣶⣶⣾⣝⡿⣫⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
 ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣦⣙⡿⠿⠿⠿⢟⣫⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
 
-Work in progress and everything here is subject to change giga!
+GIGGERS... NOT LIKE THIS
 
 ## License
 
