@@ -2,7 +2,10 @@ extends Control
 
 const Terminal = preload("terminal.gd")
 const Documents = preload("documents.gd")
-const ICONS = {"Terminal":">_", "Files":"▤", "Editor":"✎", "System":"◎"}
+const WifiPanel = preload("wifi_panel.gd")
+var tray: Button
+var wifi_panel
+const ICONS = {"Network":"▂▄▆","Terminal":">_", "Files":"▤", "Editor":"✎", "System":"◎"}
 const MINT = Color("75e7c1")
 var world
 var pc
@@ -74,7 +77,7 @@ func setup(sim):
 	icons.add_theme_constant_override("separation",14)
 	add_child(icons)
 	launcher = VBoxContainer.new()
-	launcher.position = Vector2(8,446)
+	launcher.position = Vector2(8,397)
 	for app in ICONS:
 		var icon := button(icons,ICONS[app]+"\n"+app,launch.bind(app))
 		icon.custom_minimum_size = Vector2(94,77)
@@ -99,10 +102,17 @@ func setup(sim):
 	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	panel.add_child(spacer)
 	label(panel,pc.account.username+"  /  "+pc.device.hostname+"     Esc · leave     ",Color("97afc5"))
+	tray = button(panel,"",launch.bind("Network"))
 	clock = label(panel,world.clock(),MINT)
+	tick()
 
 func tick():
 	clock.text = world.clock()
+	var net = pc.network
+	var state: String = net.wifi.status(net)
+	tray.text = WifiPanel.icon(net)
+	tray.tooltip_text = "Wi-Fi · "+state+" · Open Network Manager"
+	tray.modulate = WifiPanel.color(state)
 	pc.now = world.seconds
 
 func launch(app: String):
@@ -154,13 +164,38 @@ func launch(app: String):
 			inputs[app] = terminal.field
 		"Files": docs.files(body)
 		"Editor": docs.editor(body)
+		"Network":
+			var manager := WifiPanel.new()
+			wifi_panel = manager
+			body.add_child(manager)
+			manager.size_flags_vertical = SIZE_EXPAND_FILL
+			manager.setup(self)
 		"System":
-			var info := label(body,"")
-			info.add_theme_font_override("font",mono)
+			var info := RichTextLabel.new()
+			info.size_flags_vertical = SIZE_EXPAND_FILL
+			body.add_child(info)
+			info.add_theme_font_override("normal_font",mono)
+			button(body,"Open Network Manager",launch.bind("Network"))
 			var refresh := func():
-				info.text = "  "+pc.OS_NAME+"   /   "+pc.device.category+"   •   CPU rating "+str(pc.hardware.cpu)+"\n"
-				for cmd in ["hostname","id","date","uptime","df","free","ps"]:
-					info.text += "\n  "+pc.shell.info(pc,world.device,cmd,[],world.clock())
+				info.clear()
+				for section in ["Computer","Hardware","Memory & storage","Network","Running processes"]:
+					info.push_color(MINT)
+					info.add_text(section+"\n")
+					info.pop()
+					match section:
+						"Computer": info.add_text(pc.OS_NAME+"   "+pc.device.hostname+"   "+pc.account.username)
+						"Hardware": info.add_text(pc.device.category+"   CPU rating "+str(pc.hardware.cpu))
+						"Memory & storage": info.add_text(pc.shell.info(pc,world.device,"free",[],world.clock())+"   "+pc.shell.info(pc,world.device,"df",[],world.clock()))
+						"Running processes": info.add_text(pc.shell.info(pc,world.device,"ps",[],world.clock()))
+						"Network":
+							var wifi = pc.network.wifi
+							var status: String = wifi.status(pc.network)
+							info.push_color(WifiPanel.color(status))
+							info.add_text("Wi-Fi   "+status)
+							if wifi.active(wifi.joined):
+								info.add_text("   "+wifi.aps[wifi.joined].ssid+"   "+wifi.leases[wifi.zone()])
+							info.pop()
+					info.add_text("\n\n")
 			refresh.call()
 			var timer := Timer.new()
 			body.add_child(timer)
@@ -214,7 +249,10 @@ func focus(app):
 		tasks[key].modulate = MINT if key==app else Color.WHITE
 		windows[key].add_theme_stylebox_override("panel",style(Color("172737") if key==app else Color("101b28")))
 	if inputs.has(app):
-		inputs[app].grab_focus()
+		if app=="Terminal" and inputs[app].get_parent().get_parent().stage!="":
+			inputs[app].get_parent().get_parent().scan.grab_focus()
+		else:
+			inputs[app].grab_focus()
 	else:
 		get_viewport().gui_release_focus()
 

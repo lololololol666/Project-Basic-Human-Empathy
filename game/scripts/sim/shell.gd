@@ -1,7 +1,15 @@
 extends RefCounted
 
 # usage, minimum arguments, maximum arguments, handler
+const Net = preload("net_console.gd")
 const COMMANDS = {
+	"ip":["addr|route",1,1,"network"],"ipconfig":["",0,0,"network"],"route":["",0,0,"network"],
+	"ping":["name",1,1,"network"],"nslookup":["name",1,1,"network"],"netstat":["",0,0,"network"],
+	"airscan":["",0,0,"network"],
+	"netinfo":["",0,0,"network"], "routes":["",0,0,"network"], "resolve":["name",1,1,"network"],
+	"reach":["name",1,1,"network"], "recon":["category",1,1,"network"], "probe":["name",1,1,"network"],
+	"hosts":["",0,0,"network"], "connections":["",0,0,"network"], "netlog":["",0,0,"network"],
+	"link":["name service",2,2,"network"], "unlink":["number",1,1,"network"],
 	"help":["",0,0,"info"], "man":["command",1,1,"info"], "history":["",0,0,"info"],
 	"pwd":["",0,0,"info"], "whoami":["",0,0,"info"], "id":["",0,0,"info"],
 	"hostname":["",0,0,"info"], "uname":["",0,0,"info"], "date":["",0,0,"info"],
@@ -70,21 +78,39 @@ func run(pc, session: Dictionary, line: String, clock: String) -> String:
 	var op: String = words.pop_front()
 	if not COMMANDS.has(op):
 		error = "Unknown command. Type help."
-	elif redirect >= 0 and (op!="echo" or redirect<1 or redirect!=words.size()):
-		error = "Only echo text > file or >> file is supported"
+	elif redirect >= 0 and ((op!="echo" and not Net.MANUAL.has(Net.ALIAS.get(op,op))) or redirect<1 or redirect!=words.size()):
+		error = "Use echo or a network command > file or >> file"
 	else:
 		var spec: Array = COMMANDS[op]
+		var report: bool = redirect>=0 and spec[3]=="network"
+		var destination := ""
+		if report:
+			destination = pc.resolve(words.pop_back(),session.cwd,true)
+			if destination=="":
+				error = pc.error
+				return error
 		if words.size()<spec[1] or words.size()>spec[2]:
-			error = "Unexpected arguments"
+			error = Net.MANUAL.get(Net.ALIAS.get(op,op),"Unexpected arguments")
 		else:
 			var result: String = call(spec[3],pc,session,op,words,clock)
+			if report and error=="":
+				error = pc.write(destination,Net.stamp(pc.now)+"   "+line+"\n"+result+"\n",append)
+				return error
 			return result if error=="" else error
 	return error
+
+func network(pc,_session,op,args,_clock) -> String:
+	if pc.network.player!="link/"+pc.device.id:
+		error = "No local console"
+		return error
+	return Net.render(pc.network,op,args)
 
 func info(pc, session, op, args, clock) -> String:
 	match op:
 		"help": return "  ".join(COMMANDS.keys())+"\nUse man COMMAND for usage."
 		"man":
+			if Net.MANUAL.has(Net.ALIAS.get(args[0],args[0])):
+				return Net.MANUAL[Net.ALIAS.get(args[0],args[0])]
 			if COMMANDS.has(args[0]):
 				return "Usage: " + args[0]+" "+COMMANDS[args[0]][0]
 			error = "Unknown command"
