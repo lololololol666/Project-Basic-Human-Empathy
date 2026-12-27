@@ -4,7 +4,7 @@ The offline Godot 4.8 project in `game/` is the official PBHE foundation.
 
 ## Phase 2.3C.1 owner playtest
 
-Start a fresh game offline. Open Terminal and read `man reed-analyse` to get a neighbor's connection. See the [network guide](NETWORK.md) for the full workflow.
+Start a fresh game offline. Open Terminal and read `man aircrack-ng` to get a neighbor's connection. See the [network guide](NETWORK.md) for the full workflow.
 
 See the [Reed OS guide](COMPUTER.md) for desktop controls, command examples, migration and tests.
 

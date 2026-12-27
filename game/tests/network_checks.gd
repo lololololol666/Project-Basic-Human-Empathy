@@ -27,14 +27,14 @@ static func recover(w, id) -> String:
 	var tools = r.tools
 	for job in tools.jobs.keys():
 		tools.stop(job)
-	w.command("reed-radio start wlan0")
-	w.command("reed-survey --network %s --channel %d --output /tmp/c reed-monitor &" % [ap.bssid,ap.channel])
+	w.command("airmon-ng start wlan0")
+	w.command("airodump-ng -a %s --channel %d -w /tmp/c wlan0mon &" % [ap.bssid,ap.channel])
 	var file: String = tools.jobs[tools.serial].file
-	w.command("reed-pulse --burst 5 --network %s --station %s reed-monitor" % [ap.bssid,station.mac])
+	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
 	w.advance(4)
-	w.command("reed-analyse --list /usr/share/wordlists/%s.txt %s &" % [r.secrets[id].list,file])
+	w.command("aircrack-ng -w /usr/share/wordlists/%s.txt %s &" % [r.secrets[id].list,file])
 	w.advance(9)
-	w.command("reed-radio stop reed-monitor")
+	w.command("airmon-ng stop wlan0mon")
 	return r.recovered(id)
 
 static func workflow(check: Callable):
@@ -59,54 +59,54 @@ static func workflow(check: Callable):
 	var ap: Dictionary = r.aps[id]
 	var words := "/usr/share/wordlists/%s.txt" % r.secrets[id].list
 	check.call(w.command("ls /usr/share/wordlists").contains("orvel.txt") and w.command("cat "+words).contains(r.keys[id]),"air: word lists are real files")
-	check.call(w.command("reed-survey reed-monitor").contains("not in monitor mode") and w.command("reed-pulse --burst 5 --network %s reed-monitor" % ap.bssid).contains("not found"),"air: monitor mode required")
-	check.call(w.command("reed-radio start wlan0").contains("reed-monitor") and r.status(n)=="Monitor mode" and n.join_wifi(id,r.keys[id]).contains("monitor"),"air: monitor mode blocks Network Manager")
-	w.command("reed-survey reed-monitor")
+	check.call(w.command("airodump-ng wlan0mon").contains("not in monitor mode") and w.command("aireplay-ng --deauth 5 -a %s wlan0mon" % ap.bssid).contains("not found"),"air: monitor mode required")
+	check.call(w.command("airmon-ng start wlan0").contains("wlan0mon") and r.status(n)=="Monitor mode" and n.join_wifi(id,r.keys[id]).contains("monitor"),"air: monitor mode blocks Network Manager")
+	w.command("airodump-ng wlan0mon")
 	var hop: int = tools.foreground
 	var table: String = tools.screen(n,hop)
 	check.call(hop>0 and table.contains(ap.bssid) and table.contains(ap.ssid) and table.contains("STATION"),"air: live table")
 	check.call(not table.contains(r.keys[id]) and w.registry.people.values().all(func(p): return p.is_player or not table.contains(p.last+" ")),"air: table exposes no key or identity")
-	check.call(w.command("reed-survey reed-monitor").contains("busy") and w.command("jobs").contains("reed-survey"),"air: one capture at a time")
+	check.call(w.command("airodump-ng wlan0mon").contains("busy") and w.command("jobs").contains("airodump-ng"),"air: one capture at a time")
 	tools.stop(hop)
 	var station := victim(w,id)
 	var other: int = [1,6,11].filter(func(c): return c!=ap.channel)[0]
-	w.command("reed-survey --channel %d reed-monitor &" % other)
-	check.call(w.command("reed-pulse --burst 5 --network %s --station %s reed-monitor" % [ap.bssid,station.mac]).contains("but the AP uses channel"),"air: channel mismatch diagnosed")
+	w.command("airodump-ng --channel %d wlan0mon &" % other)
+	check.call(w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac]).contains("but the AP uses channel"),"air: channel mismatch diagnosed")
 	w.command("kill %"+str(tools.serial))
-	w.command("reed-survey --network %s --channel %d --output cap reed-monitor &" % [ap.bssid,ap.channel])
+	w.command("airodump-ng -a %s --channel %d -w cap wlan0mon &" % [ap.bssid,ap.channel])
 	var file := "cap-01.cap"
-	check.call(w.command("cat "+file).begins_with("REEDCAP") and w.command("reed-analyse --list %s %s" % [words,file]).contains("no ECHO"),"air: capture without handshake")
-	check.call(w.command("reed-pulse --burst 5 --network %s --station 00:00:00:00:00:00 reed-monitor" % ap.bssid).contains("0| 0 ACKs") and tools.pending.is_empty(),"air: absent station gives no ACKs")
-	w.command("reed-pulse --burst 5 --network %s --station %s reed-monitor" % [ap.bssid,station.mac])
+	check.call(w.command("cat "+file).begins_with("REEDCAP") and w.command("aircrack-ng -w %s %s" % [words,file]).contains("no ECHO"),"air: capture without handshake")
+	check.call(w.command("aireplay-ng --deauth 5 -a %s -c 00:00:00:00:00:00 wlan0mon" % ap.bssid).contains("0| 0 ACKs") and tools.pending.is_empty(),"air: absent station gives no ACKs")
+	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
 	w.paused = true
 	w.advance(10)
 	check.call(not w.command("cat "+file).contains("ECHO"),"air: nothing happens while paused")
 	w.paused = false
 	w.advance(4)
 	check.call(w.command("cat "+file).contains("ECHO "+ap.bssid) and tools.feed.any(func(m): return m.contains("Access echo")),"air: handshake saved to capture")
-	check.call(w.command("reed-analyse "+file).contains("(1 handshake)"),"air: inspect capture")
+	check.call(w.command("aircrack-ng "+file).contains("(1 handshake)"),"air: inspect capture")
 	w.command("echo wrong1234 > mine.txt")
-	w.command("reed-analyse --list mine.txt "+file+" &")
+	w.command("aircrack-ng -w mine.txt "+file+" &")
 	w.advance(1)
 	check.call(r.recovered(id)=="" and tools.feed.back().contains("KEY NOT FOUND"),"air: wrong list fails")
 	w.command("echo \"REEDCAP 1\" > fake.cap")
 	w.command("echo NET %s %d x >> fake.cap" % [ap.bssid,ap.channel])
 	w.command("echo ECHO %s aa invalid >> fake.cap" % ap.bssid)
 	w.command("echo forged1999 > forged.txt")
-	var forged := w.command("reed-analyse --list forged.txt fake.cap &")
+	var forged := w.command("aircrack-ng -w forged.txt fake.cap &")
 	w.advance(1)
 	check.call(forged.contains("No recorded Reed access echo") and r.recovered(id)=="" and r.solved.is_empty(),"air: forged capture grants nothing")
-	w.command("reed-radio stop reed-monitor")
+	w.command("airmon-ng stop wlan0mon")
 	check.call(not tools.monitor and w.command("jobs")=="","air: monitor stop ends capture")
 	w.command("cp "+file+" /tmp/kept.cap")
 	var restored := World.new(0)
 	var loaded := w.save_slot(SLOT) and restored.load_slot(SLOT)
 	if loaded:
-		restored.command("reed-analyse --list %s /tmp/kept.cap" % words)
+		restored.command("aircrack-ng -w %s /tmp/kept.cap" % words)
 		restored.advance(9)
 	check.call(loaded and restored.network.wifi.recovered(id)==r.keys[id],"air: recorded echo remains usable after reload")
 	DirAccess.remove_absolute(SLOT)
-	w.command("reed-analyse --list %s /tmp/kept.cap" % words)
+	w.command("aircrack-ng -w %s /tmp/kept.cap" % words)
 	var job: int = tools.foreground
 	w.advance(0.5)
 	check.call(job>0 and tools.screen(n,job).contains("keys tested") and tools.screen(n,job).contains("Current passphrase"),"air: progress output")
@@ -121,14 +121,14 @@ static func workflow(check: Callable):
 		sample.ensure_world()
 		var s = sample.network.wifi
 		for x in s.available():
-			sample.command("reed-radio start wlan0")
-			sample.command("reed-survey --channel %d --output /tmp/p reed-monitor &" % s.aps[x].channel)
+			sample.command("airmon-ng start wlan0")
+			sample.command("airodump-ng --channel %d -w /tmp/p wlan0mon &" % s.aps[x].channel)
 			for minute in 1440:
 				sample.advance(1)
 				if s.tools.feed.any(func(m): return m.contains("Access echo")):
 					passive = true
 					break
-			sample.command("reed-radio stop reed-monitor")
+			sample.command("airmon-ng stop wlan0mon")
 			if passive:
 				break
 		if passive:

@@ -3,7 +3,7 @@ Record implemented changes separately from proposals. Dates and version numbers 
 
 ## Unreleased
 ### Wireless redesign
-- Replaced airscan and the tuning dial with simulated reed-radio, reed-survey, reed-pulse and reed-analyse: live tables, background jobs, virtual capture files and word lists, station presence from NPC schedules.
+- Replaced airscan and the tuning dial with simulated airmon-ng, airodump-ng, aireplay-ng and aircrack-ng: live tables, background jobs, virtual capture files and word lists, station presence from NPC schedules.
 - Kali-style terminal with inline two-line prompt.
 - One market per world (generator 2), with no market Wi-Fi. Start a new game.
 ### Phase 2.3C.1

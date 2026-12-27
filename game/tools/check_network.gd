@@ -78,8 +78,8 @@ func graphical(_args):
 	for id in targets:
 		desk.focus("Terminal")
 		var ap: Dictionary = r.aps[id]
-		terminal.submit("reed-radio start wlan0")
-		field.text = "reed-survey reed-monitor"
+		terminal.submit("airmon-ng start wlan0")
+		field.text = "airodump-ng wlan0mon"
 		press(KEY_ENTER)
 		await process_frame
 		check(terminal.live>0 and terminal.scan.visible,"live table opens")
@@ -97,7 +97,7 @@ func graphical(_args):
 		await process_frame
 		check(terminal.live==0 and field.has_focus(),"Ctrl+C returns to prompt")
 		var station := Checks.victim(game.sim,id)
-		terminal.submit("reed-survey --network %s --channel %d --output /tmp/c reed-monitor" % [ap.bssid,ap.channel])
+		terminal.submit("airodump-ng -a %s --channel %d -w /tmp/c wlan0mon" % [ap.bssid,ap.channel])
 		var file: String = r.tools.jobs[r.tools.serial].file
 		var back := InputEventKey.new()
 		back.keycode = KEY_Z
@@ -107,11 +107,11 @@ func graphical(_args):
 		Input.flush_buffered_events()
 		await process_frame
 		check(terminal.live==0 and not r.tools.jobs.is_empty(),"Ctrl+Z keeps capture running")
-		terminal.submit("reed-pulse --burst 5 --network %s --station %s reed-monitor" % [ap.bssid,station.mac])
+		terminal.submit("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
 		for i in 240:
 			await physics_frame
 		terminal.pulse()
-		terminal.submit("reed-analyse --list /usr/share/wordlists/%s.txt %s" % [r.secrets[id].list,file])
+		terminal.submit("aircrack-ng -w /usr/share/wordlists/%s.txt %s" % [r.secrets[id].list,file])
 		for i in 60:
 			await physics_frame
 		terminal.pulse()
@@ -124,7 +124,7 @@ func graphical(_args):
 		check(r.recovered(id)!="" and terminal.live==0,"key recovered")
 		if id==targets[0]:
 			await shot("found")
-		terminal.submit("reed-radio stop reed-monitor")
+		terminal.submit("airmon-ng stop wlan0mon")
 		desk.launch("Network")
 		var panel = desk.wifi_panel
 		if panel==null:
@@ -153,7 +153,7 @@ func graphical(_args):
 	check(r.internet(n),"reconnect")
 	desk.focus("Terminal")
 	press(KEY_UP)
-	check(field.has_focus() and field.text.begins_with("reed-radio stop"),"terminal history")
+	check(field.has_focus() and field.text.begins_with("airmon-ng stop"),"terminal history")
 	terminal.submit("ip addr")
 	terminal.submit("recon public")
 	await shot("online")

@@ -6,8 +6,8 @@ const Air = preload("air.gd")
 const COMMANDS = {
 	"ip":["addr|route",1,1,"network"],"ipconfig":["",0,0,"network"],"route":["",0,0,"network"],
 	"ping":["name",1,1,"network"],"nslookup":["name",1,1,"network"],"netstat":["",0,0,"network"],
-	"reed-radio":["[start|stop interface] [channel]",0,3,"air"], "reed-survey":["[options] reed-monitor",0,9,"air"],
-	"reed-pulse":["--burst N --network AP reed-monitor",0,9,"air"], "reed-analyse":["[--list list] file.cap",0,7,"air"],
+	"airmon-ng":["[start|stop interface] [channel]",0,3,"air"], "airodump-ng":["[options] wlan0mon",0,9,"air"],
+	"aireplay-ng":["--deauth N -a AP wlan0mon",0,9,"air"], "aircrack-ng":["[-w list] file.cap",0,7,"air"],
 	"jobs":["",0,0,"air"], "fg":["[%N]",0,1,"air"], "kill":["%N",1,1,"air"],
 	"netinfo":["",0,0,"network"], "routes":["",0,0,"network"], "resolve":["name",1,1,"network"],
 	"reach":["name",1,1,"network"], "recon":["category",1,1,"network"], "probe":["name",1,1,"network"],

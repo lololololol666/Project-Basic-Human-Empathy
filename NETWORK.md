@@ -3,12 +3,12 @@
 New games start offline. The wireless tools imitate a fictional Reed wireless console but are written from scratch in GDScript: they read and write game state and virtual files only.
 
 ```
-reed-radio start wlan0                              # monitor mode; Wi-Fi drops
-reed-survey reed-monitor                               # find a network (Ctrl+C to stop)
-reed-survey --network AP --channel CH --output cap reed-monitor &     # record it in the background
-reed-pulse --burst 5 --network AP --station STATION reed-monitor   # make one device reconnect
-reed-analyse --list /usr/share/wordlists/NAME.txt cap-01.cap
-reed-radio stop reed-monitor                            # then join with Network Manager
+airmon-ng start wlan0                              # monitor mode; Wi-Fi drops
+airodump-ng wlan0mon                               # find a network (Ctrl+C to stop)
+airodump-ng -a AP --channel CH -w cap wlan0mon &     # record it in the background
+aireplay-ng --deauth 5 -a AP -c STATION wlan0mon   # make one device reconnect
+aircrack-ng -w /usr/share/wordlists/NAME.txt cap-01.cap
+airmon-ng stop wlan0mon                            # then join with Network Manager
 ```
 
 - Each home's stations are its residents' phones (present when they are home, asleep when they sleep) and computers left online. A device arriving home also produces a handshake.
@@ -29,7 +29,7 @@ The signal bars open Network Manager. All visible networks need a password. A fa
 | `routes`, `ip route`, `route` | Local subnet and default route |
 | `resolve NAME`, `nslookup NAME` | Name lookup |
 | `reach TARGET`, `ping TARGET` | Reply and delay in milliseconds |
-| `reed-radio`, `reed-survey`, `reed-pulse`, `reed-analyse` | Simulated wireless tools |
+| `airmon-ng`, `airodump-ng`, `aireplay-ng`, `aircrack-ng` | Simulated wireless tools |
 | `jobs`, `fg`, `kill` | Background tools |
 | `recon local`, `recon public`, `recon known` | Current devices, public listings or remembered hosts |
 | `probe TARGET` | Advertised ports, transport, service, software and access |

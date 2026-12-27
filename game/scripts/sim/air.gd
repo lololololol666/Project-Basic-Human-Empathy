@@ -2,10 +2,10 @@ extends RefCounted
 ## Wireless survey jobs operate on Reed simulation state and virtual files.
 
 const MANUAL := {
-	"reed-radio":"usage: reed-radio [start|stop <interface>] [channel]\n\nWith no arguments, lists wireless interfaces. 'start wlan0' creates the monitor interface reed-monitor and drops any Wi-Fi connection. 'stop reed-monitor' returns the card to normal use.",
-	"reed-survey":"usage: reed-survey [--network <AP>] [--channel <channel>] [--output <prefix>] reed-monitor [&]\n\nLive table of access points and stations. Without --channel the card hops between channels and cannot record a handshake.\n  --output prefix   write prefix-01.cap and prefix-01.csv\n  --network AP  show one network only\n  &           run in the background\nCtrl+C stops. Ctrl+Z moves it to the background (jobs, fg, kill %N).\nPWR is signal in dBm: closer to 0 is stronger. A station appears while its device is connected.",
-	"reed-pulse":"usage: reed-pulse --burst <count> --network <AP> [--station <station>] reed-monitor\n\nSends an in-game pulse. A device that responds reconnects and emits an access echo. 'ACKs' shows how many frames the device answered. The card must be on the network's channel. Sleeping or weak devices may not answer.",
-	"reed-analyse":"usage: reed-analyse [--list <wordlist>] [--network-id <AP>] <file.cap> [&]\n\nWithout --list, lists the networks in a capture. With --list, compares entries against the fictional key for a recorded echo. A passphrase that is not in the list is not found.\nLists are in /usr/share/wordlists. Network names often hint at which one fits. You can also write your own.\n\nTypical sequence:\n  reed-radio start wlan0\n  reed-survey reed-monitor\n  reed-survey --network AP --channel CH --output cap reed-monitor &\n  reed-pulse --burst 5 --network AP --station STATION reed-monitor\n  reed-analyse --list /usr/share/wordlists/NAME.txt cap-01.cap\n  reed-radio stop reed-monitor\nThen join with Network Manager.",
+	"airmon-ng":"usage: airmon-ng [start|stop <interface>] [channel]\n\nWith no arguments, lists wireless interfaces. 'start wlan0' creates the monitor interface wlan0mon and drops any Wi-Fi connection. 'stop wlan0mon' returns the card to normal use.",
+	"airodump-ng":"usage: airodump-ng [--bssid <AP>] [-c <channel>] [-w <prefix>] wlan0mon [&]\n\nLive table of access points and stations. Without -c the card hops between channels and cannot record a handshake.\n  -w prefix   write prefix-01.cap and prefix-01.csv\n  --bssid AP  show one network only\n  &           run in the background\nCtrl+C stops. Ctrl+Z moves it to the background (jobs, fg, kill %N).\nPWR is signal in dBm: closer to 0 is stronger. A station appears while its device is connected.",
+	"aireplay-ng":"usage: aireplay-ng --deauth <count> -a <AP> [-c <station>] wlan0mon\n\nSends an in-game pulse. A device that responds reconnects and emits an access echo. 'ACKs' shows how many frames the device answered. The card must be on the network's channel. Sleeping or weak devices may not answer.",
+	"aircrack-ng":"usage: aircrack-ng [-w <wordlist>] [-b <AP>] <file.cap> [&]\n\nWithout -w, lists the networks in a capture. With -w, compares entries against the fictional key for a recorded echo. A passphrase that is not in the list is not found.\nLists are in /usr/share/wordlists. Network names often hint at which one fits. You can also write your own.\n\nTypical sequence:\n  airmon-ng start wlan0\n  airodump-ng wlan0mon\n  airodump-ng --bssid AP -c CH -w cap wlan0mon &\n  aireplay-ng --deauth 5 -a AP -c STATION wlan0mon\n  aircrack-ng -w /usr/share/wordlists/NAME.txt cap-01.cap\n  airmon-ng stop wlan0mon\nThen join with Network Manager.",
 	"jobs":"usage: jobs\nLists background tools.", "fg":"usage: fg [%N]\nBrings a background tool to the screen.",
 	"kill":"usage: kill %N\nStops a background tool."}
 const RECONNECT := 180.0
@@ -45,10 +45,10 @@ func run(pc, session: Dictionary, op: String, args: Array) -> String:
 	if background:
 		args = args.slice(0,-1)
 	match op:
-		"reed-radio": return _airmon(net,w,args)
-		"reed-survey": return _airodump(pc,session,w,args,background)
-		"reed-pulse": return _aireplay(net,w,args)
-		"reed-analyse": return _aircrack(pc,session,w,args,background)
+		"airmon-ng": return _airmon(net,w,args)
+		"airodump-ng": return _airodump(pc,session,w,args,background)
+		"aireplay-ng": return _aireplay(net,w,args)
+		"aircrack-ng": return _aircrack(pc,session,w,args,background)
 		"jobs":
 			var rows := PackedStringArray()
 			for id in jobs:
@@ -65,10 +65,10 @@ func run(pc, session: Dictionary, op: String, args: Array) -> String:
 
 func _airmon(net, w, args: Array) -> String:
 	if args.is_empty():
-		return "PHY     Interface    Driver      Chipset\n\nphy0    %-12s reedwl      Reed Tier 1 wireless" % ("reed-monitor" if monitor else "wlan0")
+		return "PHY     Interface    Driver      Chipset\n\nphy0    %-12s reedwl      Reed Tier 1 wireless" % ("wlan0mon" if monitor else "wlan0")
 	if args.size()>=2 and args[0]=="start" and args[1]=="wlan0":
 		if monitor:
-			return _fail("monitor mode already enabled on reed-monitor")
+			return _fail("monitor mode already enabled on wlan0mon")
 		if args.size()>2:
 			if not args[2].is_valid_int() or int(args[2])<1 or int(args[2])>13:
 				return _fail("invalid channel")
@@ -77,15 +77,15 @@ func _airmon(net, w, args: Array) -> String:
 			net.disconnect_wifi()
 		w.pending = ""
 		monitor = true
-		return "PHY     Interface    Driver      Chipset\n\nphy0    wlan0        reedwl      Reed Tier 1 wireless\n\n                (monitor mode enabled on reed-monitor)"
-	if args.size()==2 and args[0]=="stop" and args[1]=="reed-monitor" and monitor:
+		return "PHY     Interface    Driver      Chipset\n\nphy0    wlan0        reedwl      Reed Tier 1 wireless\n\n                (monitor mode enabled on wlan0mon)"
+	if args.size()==2 and args[0]=="stop" and args[1]=="wlan0mon" and monitor:
 		for id in jobs.keys():
 			if jobs[id].kind=="airodump":
 				stop(id)
 		pending.clear()
 		monitor = false
 		return "PHY     Interface    Driver      Chipset\n\nphy0    wlan0        reedwl      (monitor mode disabled)"
-	return _fail(MANUAL["reed-radio"])
+	return _fail(MANUAL["airmon-ng"])
 
 ## Splits "-x value" options from the rest. Returns {} on a bad command line.
 func _options(args: Array, known: Array) -> Dictionary:
@@ -105,29 +105,29 @@ func _options(args: Array, known: Array) -> Dictionary:
 	return found
 
 func _airodump(pc, session: Dictionary, w, args: Array, background: bool) -> String:
-	var o := _options(args,["--network","--channel","--output"])
+	var o := _options(args,["--bssid","-c","-w"])
 	if o.is_empty() or o.rest.size()!=1:
-		return _fail(MANUAL["reed-survey"])
-	if o.rest[0]!="reed-monitor" or not monitor:
-		return _fail("Interface %s is not in monitor mode. Try: reed-radio start wlan0" % o.rest[0])
+		return _fail(MANUAL["airodump-ng"])
+	if o.rest[0]!="wlan0mon" or not monitor:
+		return _fail("Interface %s is not in monitor mode. Try: airmon-ng start wlan0" % o.rest[0])
 	if not _capture().is_empty():
-		return _fail("Reed radio busy (reed-survey is already running)")
-	var job := {"kind":"airodump","line":"reed-survey "+" ".join(args),"start":pc.now,"pc":weakref(pc),
+		return _fail("Reed radio busy (airodump-ng is already running)")
+	var job := {"kind":"airodump","line":"airodump-ng "+" ".join(args),"start":pc.now,"pc":weakref(pc),
 		"bssid":"","channel":0,"file":"","shake":"","present":{},"checked":pc.now}
-	if o.has("--network"):
-		if str(o["--network"]).split(":").size()!=6:
-			return _fail("\"%s\" is not a valid BSSID" % o["--network"])
-		job.bssid = o["--network"].to_upper()
-	if o.has("--channel"):
-		if not o["--channel"].is_valid_int() or int(o["--channel"])<1 or int(o["--channel"])>13:
+	if o.has("-a"):
+		if str(o["-a"]).split(":").size()!=6:
+			return _fail("\"%s\" is not a valid BSSID" % o["-a"])
+		job.bssid = o["-a"].to_upper()
+	if o.has("-c"):
+		if not o["-c"].is_valid_int() or int(o["-c"])<1 or int(o["-c"])>13:
 			return _fail("invalid channel")
-		job.channel = int(o["--channel"])
+		job.channel = int(o["-c"])
 		channel = job.channel
-	if o.has("--output"):
+	if o.has("-w"):
 		var number := 1
 		var path := ""
 		while path=="" or pc.nodes.has(path):
-			path = pc.resolve("%s-%02d.cap" % [o["--output"],number],session.cwd,true)
+			path = pc.resolve("%s-%02d.cap" % [o["-w"],number],session.cwd,true)
 			if path=="":
 				return _fail("Could not create capture file: "+pc.error)
 			number += 1
@@ -154,27 +154,27 @@ func _visible(w, job: Dictionary) -> Array:
 	return found
 
 func _aireplay(net, w, args: Array) -> String:
-	var o := _options(args,["--burst","--network","--station"])
-	if o.is_empty() or o.rest!=["reed-monitor"] or not o.has("--network") or not o.has("--burst"):
-		return _fail(MANUAL["reed-pulse"])
+	var o := _options(args,["--deauth","-0","-a","-c"])
+	if o.is_empty() or o.rest!=["wlan0mon"] or not o.has("-a") or not (o.has("--deauth") or o.has("-0")):
+		return _fail(MANUAL["aireplay-ng"])
 	if not monitor:
-		return _fail("Interface reed-monitor not found. Try: reed-radio start wlan0")
-	var count: String = o["--burst"]
+		return _fail("Interface wlan0mon not found. Try: airmon-ng start wlan0")
+	var count: String = str(o.get("--deauth",o.get("-0","")))
 	if not count.is_valid_int() or int(count)<1 or int(count)>64:
 		return _fail("Deauth count must be 1-64.")
-	var id: String = w.by_bssid(o["--network"])
+	var id: String = w.by_bssid(o["-a"])
 	var job := _capture()
 	var on: int = job.channel if job and job.channel else channel
 	if job and job.channel==0:
 		on = 1+int((net.now-job.start)/60)%11
 	var clock := "%02d:%02d:%02d" % [int(net.now/3600)%24,int(net.now/60)%60,int(net.now)%60]
-	var waiting := "%s  Waiting for beacon frame (BSSID: %s) on channel %d" % [clock,str(o["--network"]).to_upper(),on]
+	var waiting := "%s  Waiting for beacon frame (BSSID: %s) on channel %d" % [clock,str(o["-a"]).to_upper(),on]
 	if id=="" or not w.active(id):
 		return _fail(waiting+"\n"+clock+"  No such BSSID available.")
 	if w.aps[id].channel!=on:
-		return _fail(waiting+"\n%s  reed-monitor is on channel %d, but the AP uses channel %d" % [clock,on,w.aps[id].channel])
+		return _fail(waiting+"\n%s  wlan0mon is on channel %d, but the AP uses channel %d" % [clock,on,w.aps[id].channel])
 	var present: Array = w.stations(id,net.now)
-	var wanted: String = str(o.get("--station","")).to_upper()
+	var wanted: String = str(o.get("-c","")).to_upper()
 	var lines := PackedStringArray([waiting])
 	if wanted=="":
 		lines.append("Select a station for a focused game pulse.")
@@ -206,7 +206,7 @@ func _handshake(w, id: String, station: String, power: int):
 		return
 	var bssid: String = w.aps[id].bssid
 	job.shake = bssid
-	_say("[ reed-survey ] Access echo: "+bssid)
+	_say("[ airodump-ng ] Access echo: "+bssid)
 	var pc = job.pc.get_ref()
 	if pc and job.file!="" and pc.nodes.has(job.file):
 		var text: String = pc.read(job.file)
@@ -216,7 +216,7 @@ func _handshake(w, id: String, station: String, power: int):
 			text += "NET %s %d %s\n" % [bssid,w.aps[id].channel,w.aps[id].ssid]
 		var problem: String = pc.write(job.file,text+"ECHO %s %s %s\n" % [bssid,station,receipt(w.registry.meta.seed,bssid,station)])
 		if problem!="":
-			_say("[ reed-survey ] write failed: "+problem)
+			_say("[ airodump-ng ] write failed: "+problem)
 		else:
 			w.echoes.get_or_add(id,{})[station] = true
 
@@ -259,9 +259,9 @@ func _parse_cap(text: String) -> Dictionary:
 	return found
 
 func _aircrack(pc, session: Dictionary, w, args: Array, background: bool) -> String:
-	var o := _options(args,["--list","--network-id"])
+	var o := _options(args,["-w","-b"])
 	if o.is_empty() or o.rest.size()!=1:
-		return _fail(MANUAL["reed-analyse"])
+		return _fail(MANUAL["aircrack-ng"])
 	var path: String = pc.resolve(o.rest[0],session.cwd)
 	var text: String = pc.read(path) if path!="" else ""
 	if pc.error!="":
@@ -269,18 +269,18 @@ func _aircrack(pc, session: Dictionary, w, args: Array, background: bool) -> Str
 	var found := _parse_cap(text)
 	if found.is_empty():
 		return _fail("Reading packets, please wait...\nNo networks found, exiting.")
-	if not o.has("--list"):
+	if not o.has("-w"):
 		var rows := PackedStringArray(["Reading packets, please wait...","","   #  BSSID              ESSID                     Encryption",""])
 		var n := 0
 		for bssid in found:
 			n += 1
 			rows.append("%4d  %s  %-24s  WPA (%d handshake)" % [n,bssid,found[bssid].ssid,found[bssid].shakes.size()])
 		return "\n".join(rows)
-	var bssid: String = str(o.get("--network-id","")).to_upper()
+	var bssid: String = str(o.get("-b","")).to_upper()
 	if bssid=="":
 		var ready: Array = found.keys().filter(func(k): return not found[k].shakes.is_empty())
 		if ready.size()>1:
-			return _fail("Several networks have handshakes. Choose one with --network-id.")
+			return _fail("Several networks have handshakes. Choose one with -b.")
 		bssid = ready[0] if ready else found.keys()[0]
 	if not found.has(bssid):
 		return _fail("No matching network in this capture.")
@@ -291,12 +291,12 @@ func _aircrack(pc, session: Dictionary, w, args: Array, background: bool) -> Str
 		return w.echoes.get(ap,{}).has(row[0]) and row[1]==receipt(w.registry.meta.seed,bssid,row[0]))
 	if not authentic:
 		return _fail("No recorded Reed access echo in this file.")
-	var list: String = pc.resolve(o["--list"],session.cwd)
+	var list: String = pc.resolve(o["-w"],session.cwd)
 	var words: String = pc.read(list) if list!="" else ""
 	if pc.error!="" or words.strip_edges()=="":
-		return _fail("ERROR: Opening dictionary %s failed (%s)" % [o["--list"],pc.error if pc.error else "empty file"])
+		return _fail("ERROR: Opening dictionary %s failed (%s)" % [o["-w"],pc.error if pc.error else "empty file"])
 	serial += 1
-	jobs[serial] = {"kind":"aircrack","line":"reed-analyse "+" ".join(args),"start":pc.now,"bssid":bssid,
+	jobs[serial] = {"kind":"aircrack","line":"aircrack-ng "+" ".join(args),"start":pc.now,"bssid":bssid,
 		"words":words.split("\n",false),"index":0}
 	if background:
 		return "[%d] running in background" % serial
@@ -345,7 +345,7 @@ func screen_crack(job: Dictionary) -> String:
 	var word: String = job.words[maxi(0,job.index-1)]
 	var total: int = job.words.size()
 	var seconds := int(job.index/60.0)
-	return "                               Reed Wireless (Reed simulation)\n\n      [00:%02d:%02d] %d/%d keys tested (0.06 k/s)\n\n      Time left: %d seconds%s%5.2f%%\n\n                          Current passphrase: %s" % [
+	return "                               Aircrack-ng-style analysis (game simulation)\n\n      [00:%02d:%02d] %d/%d keys tested (0.06 k/s)\n\n      Time left: %d seconds%s%5.2f%%\n\n                          Current passphrase: %s" % [
 		seconds/60,seconds%60,job.index,total,ceili((total-job.index)/60.0)," ".repeat(28),100.0*job.index/total,
 		word]
 

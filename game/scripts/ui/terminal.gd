@@ -73,8 +73,6 @@ func setup(manager):
 	add_child(timer)
 	timer.timeout.connect(pulse)
 	timer.start(0.45)
-	if not desk.pc.network.wifi.internet(desk.pc.network):
-		put("wlan0: not connected.   man reed-analyse\n",Palette.GOLD)
 	update_prompt()
 
 func dress(text: RichTextLabel, size: int):

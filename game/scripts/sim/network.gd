@@ -27,7 +27,7 @@ func disconnect_wifi():
 
 func join_wifi(id: String, password := "") -> String:
 	if wifi.tools.monitor:
-		return "Unavailable: wlan0 is in monitor mode (reed-radio stop reed-monitor)"
+		return "Unavailable: wlan0 is in monitor mode (airmon-ng stop wlan0mon)"
 	if not wifi.active(id) or disabled.has(player):
 		return "Network unavailable"
 	if wifi.aps[id].security!="Open" and not wifi.profiles.has(id) and password!=wifi.keys[id]:
