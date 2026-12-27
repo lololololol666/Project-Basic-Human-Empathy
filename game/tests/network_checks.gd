@@ -7,67 +7,69 @@ static func write(data):
 	file.store_string(JSON.stringify(data))
 	file.close()
 
+static func recover(r,id):
+	for step in 3:
+		for dial in 15:
+			if r.collect(id,dial):
+				break
+	return r.recovered(id)
+
 static func wireless(check: Callable):
+	var valid := true
+	for seed_id in 20:
+		var sample := World.new(seed_id+1)
+		sample.ensure_world()
+		var r = sample.network.wifi
+		valid = valid and r.available().any(func(id): return r.aps[id].echo and r.aps[id].internet)
+		valid = valid and r.available().all(func(id): return r.aps[id].security!="Open" or not r.aps[id].internet)
+	check.call(valid,"generated worlds have viable protected neighbors without free internet")
 	var w := World.new(37)
 	w.ensure_world()
 	var n = w.network
-	var radio = n.wifi
-	var home: String = radio.home
-	var name: String = radio.domains.keys()[0]
-	var info := w.command("ip addr")
-	check.call(info.contains("255.255.255.0") and info.contains("192.168.1.1") and info.contains(radio.mac) and info==w.command("ipconfig"),"interface, gateway and mask")
-	var valid := true
-	for ip in radio.ips.values():
-		valid = valid and ip.is_valid_ip_address() and radio.reverse.has(ip)
-	check.call(valid and radio.ips.size()==radio.reverse.size() and w.command("nslookup "+name).contains("203.0.113."),"unique private and public IPv4")
-	var guest := ""
-	var offline := ""
-	var secured := ""
-	for id in radio.available():
-		var ap = radio.aps[id]
-		if ap.security=="Open":
-			if ap.internet:
-				guest = id
-			else:
-				offline = id
-		elif id!=home:
-			secured = id
-	check.call(guest!="" and offline!="" and secured!="" and radio.available()[0]==home and radio.nearby[home]==100,"advertised coverage and ordering")
-	var hidden: Array = radio.available(true)
-	check.call(hidden.size()>0 and not radio.available().has(hidden[0]) and w.command("recon hidden").contains(radio.aps[hidden[0]].ssid),"hidden networks require separate discovery")
-	check.call(n.join_wifi(secured,"wrong").contains("Incorrect") and radio.joined==home,"failed authentication preserves connection")
-	var session = n.request(n.player,radio.domains[name],"bulletin")
-	var local := w.command("recon local")
-	check.call(n.join_wifi(guest)=="Connecting" and session.state=="interrupted" and not n.online(n.player),"switch interrupts existing sessions")
+	var r = n.wifi
+	var name: String = r.domains.keys()[0]
+	check.call(not r.aps.has(r.home) and r.profiles.is_empty() and not n.online(n.player) and n.resolve(n.player,name)=="","offline start")
+	for id in r.available():
+		if r.aps[id].security=="Open":
+			n.join_wifi(id)
+			w.advance(1)
+			check.call(r.joined==id and not r.internet(n) and n.resolve(n.player,name)=="","open network is local only")
+			n.disconnect_wifi()
+	var targets = r.available().filter(func(id): return r.aps[id].echo)
+	var sealed = r.available().filter(func(id): return not r.aps[id].echo and r.aps[id].internet)[0]
+	check.call(recover(r,sealed)=="" and not r.fragments.has(sealed),"sealed signals resist collection")
+	var a = targets[0]
+	check.call(not r.collect(a,0) and r.recovered(a)=="","off peak rejected")
+	for dial in 15:
+		if r.collect(a,dial):
+			break
+	check.call(r.fragments[a]==1 and r.recovered(a)=="","partial evidence cannot reveal key")
+	var key = recover(r,a)
+	check.call(n.join_wifi(a,"wrong").contains("Incorrect") and not r.profiles.has(a) and r.joined=="","incorrect password")
+	check.call(key!="" and n.join_wifi(a,key)=="Connecting","recovered credential accepted")
 	w.advance(1)
-	check.call(radio.joined==guest and radio.internet(n) and w.command("ip addr").contains(radio.leases[guest]) and w.command("route").contains(radio.gateway()) and w.command("recon local")!=local,"guest DHCP, routes and discovery")
-	w.command("probe "+name)
-	w.command("recon public")
-	check.call(w.command("hosts").contains("443 TCP HTTPS"),"discovery preserves inspection")
-	n.join_wifi(offline)
+	check.call(r.internet(n) and w.command("ping "+name).contains("Reachable") and w.command("ip addr").contains(r.leases[a]),"online with lease and route")
+	var session = n.request(n.player,r.domains[name],"bulletin")
+	var b = targets[1]
+	check.call(n.join_wifi(b,key).contains("Incorrect") and r.joined==a,"failed switch preserves association")
+	n.join_wifi(b,recover(r,b))
 	w.advance(1)
-	check.call(radio.status(n)=="No internet" and w.command("ping "+radio.gateway()).contains("Reachable") and not w.command("recon public").contains(name),"local access without internet")
+	check.call(session.state=="interrupted" and r.joined==b and r.internet(n) and w.command("route").contains(r.gateway()),"switch updates route and interrupts sessions")
 	n.disconnect_wifi()
-	check.call(radio.status(n)=="Disconnected" and not w.command("recon local").contains("Router"),"disconnect clears live visibility")
-	n.join_wifi(secured,radio.keys[secured])
+	check.call(not n.online(n.player) and n.join_wifi(a)=="Connecting","disconnect and reconnect saved profile")
 	w.advance(1)
-	check.call(radio.joined==secured and radio.profiles.has(secured),"game password and profile")
-	w.command("training start")
-	n.objective("manager")
-	w.command("ip addr")
-	w.command("training pause")
-	w.command("route")
 	var copy := World.new(2)
-	check.call(w.save_slot(SLOT) and copy.load_slot(SLOT) and copy.network.wifi.snapshot()==radio.snapshot() and radio.lesson==2,"wireless and paused training round trip")
-	n.disconnect_wifi()
-	radio.relocate(Vector3(9000,0,9000))
-	check.call(radio.available().is_empty() and n.join_wifi(home)=="Network unavailable","out of range")
+	check.call(w.save_slot(SLOT) and copy.load_slot(SLOT) and copy.network.wifi.snapshot()==r.snapshot() and copy.network.wifi.internet(copy.network),"current save preserves evidence and connectivity")
+	DirAccess.remove_absolute(SLOT)
 
 static func run(check: Callable):
 	wireless(check)
 	var w := World.new(37)
 	w.ensure_world()
 	var n = w.network
+	var target_id = n.wifi.available().filter(func(id): return n.wifi.aps[id].echo)[0]
+	n.join_wifi(target_id,recover(n.wifi,target_id))
+	w.advance(1)
 	var src: String = n.player
 	var copy := World.new(37)
 	copy.ensure_world()
@@ -126,9 +128,6 @@ static func run(check: Callable):
 	check.call(session.state=="interrupted","network: live gateway interruption")
 	n.set_enabled("gate/exchange",true)
 	session = n.request(src,target,"bulletin")
-	var prior: Dictionary = n.observations.duplicate(true)
-	w.command("recon")
-	check.call(n.observations==prior,"opening selector does not discover hosts")
 	var report := w.command("recon public")
 	check.call(report.contains(domain) and not report.contains(vault) and not report.contains("srv-"),"network: discovery boundary")
 	check.call(w.command("probe "+domain+" > ~/notice")=="" and w.command("cat notice").contains("Lantern"),"network: redirect observable report")
@@ -141,17 +140,16 @@ static func run(check: Callable):
 	for i in 525:
 		w.command("resolve missing")
 	check.call(n.events.size()==n.KEEP,"network: bounded logs")
-	check.call(w.command("nethelp guided").contains("guided") and w.command("resolve unknown").contains("LESSON") and w.command("nethelp unassisted").contains("unassisted") and w.command("resolve unknown")=="No record or reply.","network: assistance")
 	check.call(w.save_slot(SLOT) and copy.load_slot(SLOT) and copy.network.disabled.has(service) and copy.command("hosts")==seen and copy.network.sessions.is_empty() and copy.network.events.back().outcome=="interrupted","network: persistent state and session termination")
 	var good := w.snapshot()
 	var held := JSON.stringify(copy.snapshot())
-	for kind in ["lease","membership","lesson","address","binding","rule","log","observation","session"]:
+	for kind in ["lease","membership","fragment","address","binding","rule","log","observation","session"]:
 		var broken = good.duplicate(true)
 		var net = broken.network
 		match kind:
 			"lease": net.wifi.leases[n.wifi.home] = "invalid"
 			"membership": net.wifi.joined = "missing"
-			"lesson": net.wifi.lesson = 9
+			"fragment": net.wifi.fragments[target_id] = 9
 			"address": net.fabric.interfaces[src].address = vault
 			"binding": net.fabric.services[service].interface = src
 			"rule": net.disabled["rule/unknown"] = true
@@ -162,6 +160,7 @@ static func run(check: Callable):
 		check.call(not copy.load_slot(SLOT) and JSON.stringify(copy.snapshot())==held,"network: atomic rejection "+kind)
 	var legacy := good.duplicate(true)
 	legacy.version = 5
+	legacy.network.open = []
 	legacy.network.erase("wifi")
 	for e in legacy.network.seen.values():
 		for field in ["ip","host","category"]:

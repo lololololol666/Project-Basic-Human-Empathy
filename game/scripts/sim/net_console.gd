@@ -6,60 +6,18 @@ const MANUAL = {
 	"routes":"The default gateway forwards traffic beyond your local subnet. Firewalls still control access.",
 	"resolve":"DNS translates a domain name into an IP address. Use resolve NAME or nslookup NAME.",
 	"reach":"Use ping NAME or reach IP to request a reply. Latency is the round-trip delay.",
-	"recon":"Choose local, hidden, known or public. In Terminal, recon alone opens the selector.",
+	"recon":"Use recon local, known or public.",
 	"probe":"Use probe IP to see advertised ports. A service can require a login even if it replies.",
 	"hosts":"Last observations may be stale. Repeat probe to refresh a service.",
 	"connections":"Local connections and bandwidth. Close a session with unlink NUMBER.",
 	"netlog":"Recent local events only. No reply can mean a network or service is unavailable.",
 	"link":"Use link NAME https or link NAME smtp to request a session. No login is performed.",
 	"unlink":"End a local session by number, e.g. unlink 1.",
-	"nethelp":"Choose guided, standard or unassisted. Use training start for hands-on help.",
-	"training":"training start | pause | resume | repeat | skip | exit | restart",
+	"airscan":"Select a signal with Up/Down and press Enter. Tune each echo with Left/Right and collect with Space.",
 	"ip":"ip addr shows your interface. ip route shows how traffic leaves the network."}
 
 static func stamp(seconds) -> String:
 	return "Day %d, %02d:%02d" % [1+int(seconds/86400),int(seconds/3600)%24,int(seconds/60)%60]
-
-static func lesson(net) -> String:
-	var w = net.wifi
-	if w.lesson<0 or w.mode!="guided" or w.paused:
-		return ""
-	if w.lesson==8:
-		return "Training complete · use hosts to review observations or training restart to replay."
-	var name := listing(net)
-	var steps := [
-		"Click the taskbar signal bars to open Network Manager. The SSID is a Wi-Fi name. Open needs no password. WPA2 needs a saved profile or a game password.",
-		"Open Terminal and type ip addr. The hostname is your laptop’s name. Its IPv4 address identifies it among devices on the same local network.",
-		"Type ip route. Local traffic stays on the subnet. Your gateway forwards other traffic. A firewall may still block it.",
-		"DNS turns names into addresses. Try nslookup "+name,
-		"Type recon. Select Public listings, then a host with Enter. Wi-Fi names identify networks. Hosts are devices or public endpoints.",
-		"Choose Inspect services or type probe "+name+". Services answer requests. Different ports let one host offer several. A reply does not grant access.",
-		"Try ping missing.example. DNS cannot find that name. No reply can mean an outage. Refused means the service declined. Check Wi-Fi, then DNS.",
-		"Save an observation with probe "+name+" > ~/report.txt then read it with cat ~/report.txt. Use hosts to review past results. They can go stale."]
-	if w.lesson>0 and not w.internet(net):
-		return "Reconnect to your home Wi-Fi using the taskbar signal bars to continue."
-	return "LESSON %d/8   %s" % [w.lesson+1,steps[w.lesson]]
-
-static func listing(net) -> String:
-	for domain in net.wifi.domains:
-		if net.resolve(net.player,domain)!="":
-			return domain
-	return "a name from recon public"
-
-static func training(net,action) -> String:
-	var w = net.wifi
-	match action:
-		"pause": w.paused = true
-		"exit": w.mode = "standard"
-		"skip": w.lesson = mini(8,w.lesson+1)
-		"repeat": w.lesson = maxi(0,w.lesson-1)
-		"start","restart","resume":
-			w.mode = "guided"
-			w.paused = false
-			if action!="resume" or w.lesson<0:
-				w.lesson = 0
-		_: return MANUAL.training
-	return "Training "+action+" · "+MANUAL.training
 
 static func symptom(state) -> String:
 	return {"filtered":"No reply","timeout":"Timed out","unreachable":"No reply","disabled":"Disconnected",
@@ -90,11 +48,6 @@ static func choices(net,category: String) -> Array:
 			var e = net.observations[key]
 			rows.append([e.ip,e.category+"   "+e.host,key])
 		return rows
-	if category=="hidden":
-		for id in w.available(true):
-			if w.active(id):
-				rows.append([w.aps[id].ssid,"Hidden Wi-Fi   %d%%   %s" % [w.nearby[id],w.aps[id].security],id])
-		return rows
 	if not net.online(net.player):
 		return rows
 	net.log_event(net.player,"","discovery")
@@ -119,22 +72,14 @@ static func render(net, op: String, args: Array) -> String:
 	var src: String = net.player
 	var w = net.wifi
 	var lines := PackedStringArray()
-	var hint: String = "" if w.mode=="unassisted" else " Check netinfo, then recon public."
+	var hint: String = " Check netinfo." if net.online(src) else " Run airscan or open Network."
 	op = ALIAS.get(op,op)
 	if op=="ip":
 		if args[0] not in ["addr","route"]:
 			return MANUAL.ip
 		op = "routes" if args[0]=="route" else "netinfo"
 	match op:
-		"training": return training(net,args[0])
-		"nethelp":
-			if args:
-				if args[0] not in ["guided","standard","unassisted"]:
-					return MANUAL.nethelp
-				w.mode = args[0]
-				if w.mode=="guided" and w.lesson<0:
-					w.lesson = 0
-			return "NETWORK HELP   "+w.mode+"\n"+"  ".join(MANUAL.keys())+"\nUse man COMMAND for examples. "+MANUAL.training
+		"airscan": return MANUAL.airscan
 		"hosts":
 			for key in net.observations:
 				lines.append(known(net,key))
@@ -159,7 +104,7 @@ static func render(net, op: String, args: Array) -> String:
 			return "No such local connection."
 		"recon":
 			var category: String = args[0] if args else "public"
-			if category not in ["local","public","known","hidden"]:
+			if category not in ["local","public","known"]:
 				return MANUAL.recon
 			for row in choices(net,category):
 				lines.append("%-18s  %s" % [row[0],row[1]])
@@ -197,6 +142,5 @@ static func render(net, op: String, args: Array) -> String:
 		lines.insert(0,"TIME            EVENT                    DESTINATION")
 	if op=="connections":
 		lines.insert(0,"ID   DESTINATION    PORT / SERVICE    STATE    RATE    CHANGED")
-		if w.mode!="unassisted":
-			lines.append("Use unlink NUMBER to close a connection.")
+		lines.append("Use unlink NUMBER to close a connection.")
 	return "\n".join(lines)

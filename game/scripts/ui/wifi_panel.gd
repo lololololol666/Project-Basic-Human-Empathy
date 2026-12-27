@@ -1,5 +1,4 @@
 extends VBoxContainer
-const View = preload("../sim/net_console.gd")
 const GREEN = Color("80e8ae")
 const BLUE = Color("86d5ff")
 const GOLD = Color("ffd17d")
@@ -13,7 +12,7 @@ var detail: Label
 var password := LineEdit.new()
 var connect_button: Button
 var feedback: Label
-var training: Label
+
 var selected := ""
 var previous := ""
 
@@ -23,7 +22,7 @@ static func color(value: String) -> Color:
 			return RED
 	if value.contains("Unknown") or value.contains("Closed"):
 		return Color("b2bfcc")
-	if value.contains("No internet") or value.contains("Weak signal") or value.contains("Connecting") or value.contains("LESSON") or value.contains("stale"):
+	if value.contains("No internet") or value.contains("Weak signal") or value.contains("Connecting") or value.contains("stale"):
 		return GOLD
 	if value.contains("Connected") or value.contains("succeeded") or value.contains("Reachable") or value.contains("established"):
 		return GREEN
@@ -43,19 +42,18 @@ func setup(manager):
 	desk = manager
 	net = desk.pc.network
 	w = net.wifi
-	net.objective("manager")
-	var tabs := TabContainer.new()
-	add_child(tabs)
-	tabs.size_flags_vertical = SIZE_EXPAND_FILL
-	var page := VBoxContainer.new()
-	page.name = "Wi-Fi"
-	tabs.add_child(page)
+	var page = self
 	summary = desk.label(page,"")
 	summary.clip_text = true
 	var row := HBoxContainer.new()
 	page.add_child(row)
-	desk.label(row,"Nearby networks   /   SSID",BLUE).size_flags_horizontal = SIZE_EXPAND_FILL
+	var header = desk.label(row,"  SIG   %-21s   %-6s   STATUS" % ["SSID","AUTH"],BLUE)
+	header.add_theme_font_override("font",desk.mono)
+	header.add_theme_font_size_override("font_size",14)
+	header.size_flags_horizontal = SIZE_EXPAND_FILL
 	desk.button(row,"Refresh",refresh)
+	list.add_theme_font_override("font",desk.mono)
+	list.add_theme_font_size_override("font_size",14)
 	list.size_flags_vertical = SIZE_EXPAND_FILL
 	page.add_child(list)
 	list.item_selected.connect(select)
@@ -70,66 +68,54 @@ func setup(manager):
 	connect_button = desk.button(actions,"Connect",toggle)
 	feedback = desk.label(page,"",GOLD)
 	feedback.clip_text = true
-	var help := VBoxContainer.new()
-	help.name = "Training"
-	tabs.add_child(help)
-	var modes := HBoxContainer.new()
-	help.add_child(modes)
-	for mode in ["guided","standard","unassisted"]:
-		desk.button(modes,mode.capitalize(),set_mode.bind(mode))
-	training = desk.label(help,"",BLUE)
-	training.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	training.size_flags_vertical = SIZE_EXPAND_FILL
-	var controls := HBoxContainer.new()
-	help.add_child(controls)
-	for action in ["start","pause","resume","repeat","skip","exit"]:
-		desk.button(controls,action.capitalize(),train.bind(action))
+	feedback.text = "Offline · Run airscan in Terminal to find an access key." if w.joined=="" else ""
+	password.text_submitted.connect(func(_text): toggle())
 	var timer := Timer.new()
 	add_child(timer)
 	timer.timeout.connect(update)
 	timer.start(0.4)
 	refresh()
 
-func set_mode(mode):
-	View.render(net,"nethelp",[mode])
-	if w.mode=="guided":
-		net.objective("manager")
-	update()
-
-func train(action):
-	View.training(net,action)
-	net.objective("manager")
-	update()
+func use_key(id):
+	selected = id
+	refresh()
+	password.text = w.recovered(id)
+	feedback.text = "Recovered key loaded · Press "+connect_button.text if password.visible else "Saved profile available"
 
 func refresh():
 	list.clear()
 	var ids: Array = w.available()
 	if not ids.has(selected):
 		selected = ids.front() if ids else ""
+		password.text = w.recovered(selected)
 	for id in ids:
 		var ap: Dictionary = w.aps[id]
 		var status := "Connected" if id==w.joined else ("Available" if w.active(id) else "Unavailable")
-		var i := list.add_item("%3d%%     %-25s   %-8s   %s" % [w.nearby[id],ap.ssid,ap.security,status])
+		var i := list.add_item("%3d%%   %-21s   %-6s   %s" % [w.nearby[id],ap.ssid,ap.security,status])
 		list.set_item_metadata(i,id)
 		list.set_item_custom_fg_color(i,color(status))
 		if selected==id:
 			list.select(i)
+			list.ensure_current_is_visible()
 	previous = w.status(net)+w.joined
 	update()
 
 func select(index):
 	selected = list.get_item_metadata(index)
-	feedback.text = ""
-	password.clear()
+	password.text = w.recovered(selected)
+	feedback.text = "Local access only" if not w.aps[selected].internet else ""
 	update()
 
 func toggle():
+	if connect_button.disabled:
+		return
 	if selected==w.joined:
 		net.disconnect_wifi()
 		feedback.text = "Disconnected"
 	else:
 		feedback.text = net.join_wifi(selected,password.text)
-	password.clear()
+	if w.pending!="":
+		password.clear()
 	desk.tick()
 	refresh()
 
@@ -145,11 +131,12 @@ func update():
 	if w.active(w.joined):
 		summary.text += "   "+w.aps[w.joined].ssid+"   "+w.aps[w.joined].security+"   %d%%   %d Mbps" % [w.nearby[w.joined],w.speed()]
 		summary.text += "\nIPv4   "+w.leases[w.zone()]+"    Gateway   "+w.gateway()+"    Internet   "+("Yes" if w.internet(net) else "No")
-	if selected!="":
+	if selected=="":
+		connect_button.disabled = true
+		password.hide()
+		detail.text = "No networks in range"
+	else:
 		detail.text = "%s    %s    %d%%    %s" % [w.aps[selected].ssid,w.aps[selected].security,w.nearby[selected],"Saved profile" if w.profiles.has(selected) else "No profile"]
 		password.visible = not w.profiles.has(selected) and w.aps[selected].security!="Open"
-		connect_button.text = "Disconnect" if selected==w.joined else "Connect"
+		connect_button.text = "Disconnect" if selected==w.joined else ("Switch" if w.joined!="" else "Connect")
 		connect_button.disabled = w.pending!="" or (not w.active(selected) and selected!=w.joined)
-	training.text = "Assistance   "+w.mode+"\n\nGuided teaches by doing. Standard gives short hints. Unassisted keeps the technical readout.\n\n"+View.lesson(net)
-	if w.paused:
-		training.text += "Training paused. Press Resume to continue."

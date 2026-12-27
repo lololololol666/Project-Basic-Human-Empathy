@@ -36,11 +36,6 @@ func join_wifi(id: String, password := "") -> String:
 	wifi.ready = now+30
 	return "Connecting"
 
-func objective(action: String):
-	if wifi.mode=="guided" and not wifi.paused and wifi.lesson>=0 and wifi.lesson<8:
-		if ["manager","netinfo","routes","resolve","select","probe","failure","save"][wifi.lesson]==action:
-			wifi.lesson += 1
-
 func set_enabled(key: String, enabled: bool) -> bool:
 	if not assets.has(key):
 		return false
@@ -229,7 +224,7 @@ func restore(saved: Variant, legacy := false) -> bool:
 				if "%s • %s %s • %s" % [s.kind,s.software,s.version,"login required" if s.auth else "public"] in entry.services:
 					converted.append(banner(key))
 			entry.services = converted
-		if not (publications.has(target) or (addresses.has(target) and wifi.visited.has(interfaces[addresses[target]].zone))) or not entry is Dictionary or entry.size()!=7 or not entry.get("at") is int or entry.at<0 or entry.at>now:
+		if not (publications.has(target) or (addresses.has(target) and (addresses[target]==player or wifi.visited.has(interfaces[addresses[target]].zone)))) or not entry is Dictionary or entry.size()!=7 or not entry.get("at") is int or entry.at<0 or entry.at>now:
 			return false
 		if entry.get("state") not in ["reachable","filtered","timeout","unreachable","refused","disabled"] or entry.get("source") not in ["reach","probe"] or not entry.get("services") is Array:
 			return false

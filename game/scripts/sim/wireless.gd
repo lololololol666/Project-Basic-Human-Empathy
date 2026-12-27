@@ -16,18 +16,13 @@ var zone_ip := {}
 var domains := {}
 var mac := ""
 var blocked := {}
-var mode := "standard"
-var lesson := -1
-var paused := false
+var fragments := {}
 var visited := {}
-var last := ""
+
 
 func build(net):
 	var plan := Layout.build(net.registry)
 	home = plan.home
-	joined = home
-	profiles[home] = true
-	visited[home] = true
 	var seed_id: int = net.registry.meta.seed
 	mac = "02:52:%02X:%02X:%02X:%02X" % [(seed_id>>24)&255,(seed_id>>16)&255,(seed_id>>8)&255,seed_id&255]
 	var org: String = net.registry.organizations[net.registry.meta.corporation_id].name.get_slice(" ",0)
@@ -50,12 +45,18 @@ func build(net):
 		ips[token] = "203.0.113."+str(100+serial)
 		reverse[ips[token]] = token
 		serial += 1
-	var first_shop := true
+	var origin: Vector3 = plan.buildings[home].center
+	var neighbors := []
+	var guest := true
 	for id in plan.buildings:
+		if id==home:
+			continue
 		var building: Dictionary = plan.buildings[id]
 		var tag := str((seed_id+int(id.right(4)))%9000+1000)
 		var shop: bool = building.type=="commercial"
 		var office: bool = building.type=="corporate_office"
+		if not shop and not office:
+			neighbors.append(id)
 		var zone: String = "exchange" if office else id
 		var ssid := "HomeWiFi-"+tag
 		if shop:
@@ -65,13 +66,42 @@ func build(net):
 		var hidden: bool = id!=home and not shop and (office or int(id.right(4))%5==0)
 		var radius := 135 if shop else (85 if office else 42)
 		aps[id] = {"ssid":ssid,"zone":zone,"center":[int(building.center.x*10),int(building.center.z*10)],"radius":radius,
-			"security":"Open" if shop else "WPA2","hidden":hidden,"internet":not shop or first_shop,
+			"security":"Open" if shop and guest else "WPA2","hidden":hidden,"internet":not shop,
+			"echo":false,"channel":1+int(tag)%11,
 			"speed":24 if shop else 72}
 		if shop:
-			first_shop = false
-		else:
+			guest = false
+		if aps[id].security!="Open":
 			keys[id] = (tag+str(seed_id)+id).sha256_text().left(12)
-	relocate(plan.buildings[home].center)
+	# Keep two playable residences and one sealed signal within reach.
+	neighbors.sort_custom(func(a,b): return origin.distance_squared_to(plan.buildings[a].center)<origin.distance_squared_to(plan.buildings[b].center))
+	for i in mini(3,neighbors.size()):
+		var id = neighbors[i]
+		aps[id].hidden = false
+		aps[id].radius = maxi(60,ceili(origin.distance_to(plan.buildings[id].center)*1.5))
+		aps[id].echo = neighbors.size()==1 or i!=seed_id%3
+	relocate(origin)
+
+# Seeded local traffic bursts measured on the game clock.
+func activity(id: String, now: float) -> int:
+	var baseline := 1+absi(hash([id,int(now/24)]))%5
+	return baseline+2 if joined==id else baseline
+
+# Fictional echo dial. Each recovered shard shifts the next peak.
+func resonance(id: String, dial: int) -> int:
+	if not active(id) or not aps[id].echo or fragments.get(id,0)>=3:
+		return 0
+	var peak: int = 1+(aps[id].channel*3+nearby[id]+fragments.get(id,0)*7)%13
+	return maxi(0,100-absi(dial-peak)*7)
+
+func collect(id: String, dial: int) -> bool:
+	if resonance(id,dial)!=100:
+		return false
+	fragments[id] = fragments.get(id,0)+1
+	return true
+
+func recovered(id: String) -> String:
+	return keys[id] if fragments.get(id,0)==3 else ""
 
 func relocate(point: Vector3):
 	nearby.clear()
@@ -125,15 +155,16 @@ func address(net,token: String) -> String:
 
 func snapshot() -> Dictionary:
 	return {"aps":aps,"profiles":profiles,"visited":visited,"joined":joined,"leases":leases,
-		"blocked":blocked,"mode":mode,"lesson":lesson,"paused":paused}
+		"blocked":blocked,"fragments":fragments}
 
 func restore(data) -> bool:
-	if not data is Dictionary or data.size()!=9 or data.get("leases")!=leases or data.get("aps")!=aps:
+	if not data is Dictionary or data.size()!=7 or data.get("leases")!=leases or data.get("aps")!=aps:
 		return false
-	if data.get("mode") not in ["guided","standard","unassisted"] or not data.get("paused") is bool:
+	if not data.get("fragments") is Dictionary:
 		return false
-	if not data.get("lesson") is int or data.lesson < -1 or data.lesson>8:
-		return false
+	for id in data.fragments:
+		if not aps.has(id) or not aps[id].echo or not data.fragments[id] is int or data.fragments[id] not in [1,2,3]:
+			return false
 	for field in ["profiles","visited","blocked"]:
 		if not data.get(field) is Dictionary:
 			return false
@@ -142,6 +173,6 @@ func restore(data) -> bool:
 				return false
 	if not data.get("joined") is String or (data.joined!="" and (not nearby.has(data.get("joined")) or not data.profiles.has(data.joined) or not data.visited.has(data.joined))):
 		return false
-	for field in ["profiles","visited","joined","blocked","mode","lesson","paused"]:
+	for field in ["profiles","visited","joined","blocked","fragments"]:
 		set(field,data[field])
 	return true

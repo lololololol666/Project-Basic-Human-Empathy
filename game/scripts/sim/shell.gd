@@ -5,12 +5,11 @@ const Net = preload("net_console.gd")
 const COMMANDS = {
 	"ip":["addr|route",1,1,"network"],"ipconfig":["",0,0,"network"],"route":["",0,0,"network"],
 	"ping":["name",1,1,"network"],"nslookup":["name",1,1,"network"],"netstat":["",0,0,"network"],
-	"training":["action",1,1,"network"],
+	"airscan":["",0,0,"network"],
 	"netinfo":["",0,0,"network"], "routes":["",0,0,"network"], "resolve":["name",1,1,"network"],
-	"reach":["name",1,1,"network"], "recon":["[category]",0,1,"network"], "probe":["name",1,1,"network"],
+	"reach":["name",1,1,"network"], "recon":["category",1,1,"network"], "probe":["name",1,1,"network"],
 	"hosts":["",0,0,"network"], "connections":["",0,0,"network"], "netlog":["",0,0,"network"],
 	"link":["name service",2,2,"network"], "unlink":["number",1,1,"network"],
-	"nethelp":["[level]",0,1,"network"],
 	"help":["",0,0,"info"], "man":["command",1,1,"info"], "history":["",0,0,"info"],
 	"pwd":["",0,0,"info"], "whoami":["",0,0,"info"], "id":["",0,0,"info"],
 	"hostname":["",0,0,"info"], "uname":["",0,0,"info"], "date":["",0,0,"info"],
@@ -96,8 +95,6 @@ func run(pc, session: Dictionary, line: String, clock: String) -> String:
 			var result: String = call(spec[3],pc,session,op,words,clock)
 			if report and error=="":
 				error = pc.write(destination,Net.stamp(pc.now)+"   "+line+"\n"+result+"\n",append)
-				if error=="" and op in ["probe","hosts","recon"] and (result.contains("Reachable") or result.contains("Public service") or result.contains("Local device")):
-					pc.network.objective("save")
 				return error
 			return result if error=="" else error
 	return error
@@ -106,19 +103,7 @@ func network(pc,_session,op,args,_clock) -> String:
 	if pc.network.player!="link/"+pc.device.id:
 		error = "No local console"
 		return error
-	if op=="recon" and args.is_empty() and redirect<0:
-		return Net.MANUAL.recon
-	var text := Net.render(pc.network,op,args)
-	var action: String = Net.ALIAS.get(op,op)
-	if op=="ip" and args[0] in ["addr","route"]:
-		action = "netinfo" if args[0]=="addr" else "routes"
-	if text.begins_with("No record"):
-		pc.network.objective("failure")
-	elif pc.network.online(pc.network.player) and (action in ["routes","netinfo"] or (action=="resolve" and pc.network.wifi.domains.has(args[0].to_lower()) and text.begins_with("DNS")) or (action=="probe" and text.contains("TCP"))):
-		pc.network.objective(action)
-	if pc.network.wifi.mode=="guided" and redirect<0:
-		text += "\n"+Net.lesson(pc.network)
-	return text
+	return Net.render(pc.network,op,args)
 
 func info(pc, session, op, args, clock) -> String:
 	match op:

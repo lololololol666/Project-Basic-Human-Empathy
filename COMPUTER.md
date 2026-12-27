@@ -22,7 +22,7 @@ Paste moves an item. Delete accepts files and empty folders.
 
 Drag a window title to move it. Drag the bottom edge to resize. Double-click
 the title or press the square to maximize and restore. Click a task to switch
-to it or minimize the active window. **System** shows this device's resources and Wi-Fi state. Open **Network** or click the signal bars for connections and training.
+to it or minimize the active window. **System** shows this device's resources and Wi-Fi state. Open **Network** or click the signal bars to manage connections recovered through `airscan`.
 **Esc** disconnects and ends the apps. Confirm before discarding unsaved edits.
 Press **Esc** again for game settings and **Save Game**. Editor saves update
 the simulated disk in memory. Save Game is required to keep changes across

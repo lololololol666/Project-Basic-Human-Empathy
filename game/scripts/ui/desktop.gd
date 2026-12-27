@@ -4,6 +4,7 @@ const Terminal = preload("terminal.gd")
 const Documents = preload("documents.gd")
 const WifiPanel = preload("wifi_panel.gd")
 var tray: Button
+var wifi_panel
 const ICONS = {"Network":"▂▄▆","Terminal":">_", "Files":"▤", "Editor":"✎", "System":"◎"}
 const MINT = Color("75e7c1")
 var world
@@ -112,8 +113,6 @@ func tick():
 	tray.text = WifiPanel.icon(net)
 	tray.tooltip_text = "Wi-Fi · "+state+" · Open Network Manager"
 	tray.modulate = WifiPanel.color(state)
-	if net.wifi.mode=="guided" and net.wifi.lesson==0 and not net.wifi.paused:
-		tray.text += "  ←"
 	pc.now = world.seconds
 
 func launch(app: String):
@@ -125,8 +124,6 @@ func launch(app: String):
 	if app=="Settings":
 		app = "System"
 	if windows.has(app):
-		if app=="Network":
-			pc.network.objective("manager")
 		focus(app)
 		return
 	pc.start(app)
@@ -169,6 +166,7 @@ func launch(app: String):
 		"Editor": docs.editor(body)
 		"Network":
 			var manager := WifiPanel.new()
+			wifi_panel = manager
 			body.add_child(manager)
 			manager.size_flags_vertical = SIZE_EXPAND_FILL
 			manager.setup(self)
@@ -252,7 +250,7 @@ func focus(app):
 		windows[key].add_theme_stylebox_override("panel",style(Color("172737") if key==app else Color("101b28")))
 	if inputs.has(app):
 		if app=="Terminal" and inputs[app].get_parent().get_parent().stage!="":
-			inputs[app].get_parent().get_parent().menu.grab_focus()
+			inputs[app].get_parent().get_parent().scan.grab_focus()
 		else:
 			inputs[app].grab_focus()
 	else:

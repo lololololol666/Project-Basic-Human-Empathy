@@ -15,7 +15,7 @@ Phase 2.2A-2.2C (world data, validation, persistence) is implemented and headles
 
 Phase 2.3A–2.3B adds the shared computer model and a working local desktop with terminal, file manager, editor and system information. The owner passed all 25 graphical checks.
 
-Phase 2.3C adds offline routing, service metadata, connections and observation tools. Phase 2.3C.1 adds IPv4, Wi-Fi, Network Manager, interactive discovery and guided lessons. Owner verification is pending. Browser, mail applications and remote access remain open.
+Phase 2.3C adds offline routing, service metadata, connections and observation tools. Phase 2.3C.1 adds IPv4, Wi-Fi, Network Manager, an offline start and fictional airscan gameplay. Owner verification is pending. Browser, mail applications and remote access remain open.
 
 ## Phase 3: computer depth
 Fictional target discovery, service index, permissions, vulnerabilities, scanning, bounded exploitation puzzles, encryption, wireless simulation, device tiers, underground markets and useful guidance. Gate: multiple meaningful approaches, no real network or host access, tested permissions and progression.

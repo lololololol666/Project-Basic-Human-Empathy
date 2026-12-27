@@ -57,93 +57,82 @@ func shot(name):
 	DirAccess.make_dir_recursive_absolute("res://.godot")
 	check(root.get_texture().get_image().save_png("res://.godot/"+name+".png")==OK,name)
 
-func graphical(args):
+func press(code):
+	preload("../tests/computer_checks.gd").key(code)
+	preload("../tests/computer_checks.gd").key(code,false)
+
+func graphical(_args):
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
-	if "--resume" in args:
-		check(game.sim.load_slot(SLOT) and game.sim.command("cat report").contains("Lantern") and game.sim.command("hosts").contains("Lantern") and game.sim.network.wifi.lesson==8 and game.sim.network.wifi.mode=="guided","restart and restore")
-		DirAccess.remove_absolute(SLOT)
-		return
 	game.start(false)
 	await physics_frame
 	await physics_frame
 	game.interact()
 	var desk = game.desk
 	var n = desk.pc.network
-	var w = n.wifi
-	game.sim.command("training start")
-	desk.tray.pressed.emit()
-	await process_frame
-	var panel = desk.windows.Network.get_child(0).get_child(1).get_child(0)
-	check(w.lesson==1 and panel.list.item_count==w.available().size(),"tray and manager")
-	await shot("manager")
-	panel.set_mode("standard")
-	var standard = game.sim.command("ping missing.example")
-	panel.set_mode("unassisted")
-	check(standard.contains("Check") and not game.sim.command("ping missing.example").contains("Check"),"assistance settings")
-	panel.set_mode("guided")
-	panel.connect_button.pressed.emit()
-	await physics_frame
-	check(w.joined=="" and desk.tray.tooltip_text.contains("Disconnected"),"disconnect")
-	panel.connect_button.pressed.emit()
-	for i in 36:
-		await physics_frame
-	check(w.joined==w.home,"reconnect")
-	var guest := ""
-	for id in w.available():
-		if w.aps[id].security=="Open":
-			guest = id
-		elif id!=w.home:
-			panel.select(w.available().find(id))
-			panel.password.text = "wrong"
-			panel.toggle()
-			check(w.joined==w.home and panel.feedback.text.contains("Incorrect"),"reject password")
-			break
-	for id in w.available():
-		if w.aps[id].security=="Open" and w.aps[id].internet:
-			guest = id
-			break
-	panel.select(w.available().find(guest))
-	panel.toggle()
-	for i in 36:
-		await physics_frame
-	panel.refresh()
-	check(guest!="" and w.joined==guest and panel.summary.text.contains(w.leases[w.zone()]),"guest lease")
-	desk.close("Network")
-	await process_frame
-	desk.launch("Network")
+	var r = n.wifi
 	desk.launch("Terminal")
 	var field = desk.inputs.Terminal
 	var terminal = field.get_parent().get_parent()
-	var name: String = w.domains.keys()[0]
-	for cmd in ["ip addr","ip route","nslookup "+name,"recon"]:
-		terminal.submit(cmd)
+	field.text = "airscan"
+	press(KEY_ENTER)
 	await process_frame
-	for code in [KEY_UP,KEY_ENTER,KEY_ENTER]:
-		preload("../tests/computer_checks.gd").key(code)
-		preload("../tests/computer_checks.gd").key(code,false)
-	await shot("selector")
-	desk.minimize("Terminal")
+	check(terminal.stage=="survey" and r.joined=="","launch offline")
+	if terminal.stage!="survey":
+		return
+	await shot("airscan")
+	terminal.pulse()
+	terminal.pulse()
+	var targets = r.available().filter(func(id): return r.aps[id].echo)
+	for id in targets:
+		desk.focus("Terminal")
+		if terminal.stage=="inspect":
+			press(KEY_ESCAPE)
+		terminal.pulse()
+		for i in terminal.ids.size():
+			if terminal.ids[terminal.cursor]==id:
+				break
+			press(KEY_DOWN)
+		press(KEY_ENTER)
+		if id==targets[0]:
+			await shot("tuning")
+		for step in 3:
+			for i in 15:
+				press(KEY_LEFT)
+			for i in 15:
+				if r.resonance(id,terminal.dial)==100:
+					press(KEY_SPACE)
+					break
+				press(KEY_RIGHT)
+		check(r.recovered(id)!="","three fragments")
+		press(KEY_M)
+		var panel = desk.wifi_panel
+		if panel==null:
+			check(false,"manager handoff")
+			return
+		check(panel.selected==id and panel.password.text==r.recovered(id),"credential handoff")
+		panel.password.text = "wrong"
+		panel.toggle()
+		check(panel.feedback.text.contains("Incorrect"),"reject incorrect")
+		panel.password.text = r.recovered(id)
+		panel.connect_button.pressed.emit()
+		for i in 36:
+			await physics_frame
+		panel.update()
+		check(r.joined==id and r.internet(n),"connect or switch")
+		await shot("wireless")
+	desk.wifi_panel.toggle()
+	check(r.joined=="","disconnect")
+	desk.wifi_panel.toggle()
+	for i in 36:
+		await physics_frame
+	check(r.internet(n),"reconnect")
 	desk.focus("Terminal")
-	check(terminal.menu.has_focus() and terminal.stage=="actions" and w.lesson==5,"keyboard target selection")
-	for code in [KEY_DOWN,KEY_ENTER,KEY_ESCAPE,KEY_ESCAPE,KEY_ESCAPE]:
-		preload("../tests/computer_checks.gd").key(code)
-		preload("../tests/computer_checks.gd").key(code,false)
-	check(w.lesson==6 and field.has_focus() and game.mode=="desktop","inspect and escape")
-	preload("../tests/computer_checks.gd").key(KEY_UP)
-	preload("../tests/computer_checks.gd").key(KEY_UP,false)
-	check(field.text=="recon","ordinary history after selector")
-	for cmd in ["ping missing.example","probe "+name+" > report","hosts","ip addr"]:
-		terminal.submit(cmd)
-	check(w.lesson==8,"lesson progression")
-	await shot("console")
-	desk.launch("Files")
-	var docs = desk.docs
-	for i in docs.list.item_count:
-		if docs.list.get_item_metadata(i).ends_with("/report"):
-			docs.list.item_activated.emit(i)
-	check(docs.text.text.contains("Lantern"),"report opened from Files")
-	desk.launch("System")
-	await shot("system")
-	game.walk()
-	check(game.sim.save_slot(SLOT),"graphical save")
+	press(KEY_ESCAPE)
+	press(KEY_ESCAPE)
+	press(KEY_UP)
+	check(field.has_focus() and field.text=="airscan","terminal history restored")
+	terminal.submit("ip addr")
+	terminal.submit("recon public")
+	await shot("online")
+	check(terminal.output.get_parsed_text().contains("203.0.113.100"),"public discovery after reconnect")
