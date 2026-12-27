@@ -28,7 +28,7 @@ static func recover(w, id) -> String:
 	for job in tools.jobs.keys():
 		tools.stop(job)
 	w.command("airmon-ng start wlan0")
-	w.command("airodump-ng -a %s --channel %d -w /tmp/c wlan0mon &" % [ap.bssid,ap.channel])
+	w.command("airodump-ng --bssid %s -c %d -w /tmp/c wlan0mon &" % [ap.bssid,ap.channel])
 	var file: String = tools.jobs[tools.serial].file
 	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
 	w.advance(4)
@@ -70,10 +70,10 @@ static func workflow(check: Callable):
 	tools.stop(hop)
 	var station := victim(w,id)
 	var other: int = [1,6,11].filter(func(c): return c!=ap.channel)[0]
-	w.command("airodump-ng --channel %d wlan0mon &" % other)
+	w.command("airodump-ng -c %d wlan0mon &" % other)
 	check.call(w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac]).contains("but the AP uses channel"),"air: channel mismatch diagnosed")
 	w.command("kill %"+str(tools.serial))
-	w.command("airodump-ng -a %s --channel %d -w cap wlan0mon &" % [ap.bssid,ap.channel])
+	w.command("airodump-ng --bssid %s -c %d -w cap wlan0mon &" % [ap.bssid,ap.channel])
 	var file := "cap-01.cap"
 	check.call(w.command("cat "+file).begins_with("REEDCAP") and w.command("aircrack-ng -w %s %s" % [words,file]).contains("no ECHO"),"air: capture without handshake")
 	check.call(w.command("aireplay-ng --deauth 5 -a %s -c 00:00:00:00:00:00 wlan0mon" % ap.bssid).contains("0| 0 ACKs") and tools.pending.is_empty(),"air: absent station gives no ACKs")
@@ -122,7 +122,7 @@ static func workflow(check: Callable):
 		var s = sample.network.wifi
 		for x in s.available():
 			sample.command("airmon-ng start wlan0")
-			sample.command("airodump-ng --channel %d -w /tmp/p wlan0mon &" % s.aps[x].channel)
+			sample.command("airodump-ng -c %d -w /tmp/p wlan0mon &" % s.aps[x].channel)
 			for minute in 1440:
 				sample.advance(1)
 				if s.tools.feed.any(func(m): return m.contains("Access echo")):

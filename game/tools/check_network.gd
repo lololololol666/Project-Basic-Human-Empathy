@@ -97,7 +97,7 @@ func graphical(_args):
 		await process_frame
 		check(terminal.live==0 and field.has_focus(),"Ctrl+C returns to prompt")
 		var station := Checks.victim(game.sim,id)
-		terminal.submit("airodump-ng -a %s --channel %d -w /tmp/c wlan0mon" % [ap.bssid,ap.channel])
+		terminal.submit("airodump-ng --bssid %s -c %d -w /tmp/c wlan0mon" % [ap.bssid,ap.channel])
 		var file: String = r.tools.jobs[r.tools.serial].file
 		var back := InputEventKey.new()
 		back.keycode = KEY_Z

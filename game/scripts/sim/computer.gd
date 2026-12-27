@@ -18,10 +18,64 @@ var serial := 0
 var error := ""
 var shell = preload("shell.gd").new()
 const Wireless = preload("wireless.gd")
+const WIFI_NOTES := """Wireless field notes
+
+Start
+Type airmon-ng start wlan0
+This switches the game adapter to monitor mode. Network Manager disconnects.
+
+Find a neighbor
+Type airodump-ng wlan0mon
+The live table lists nearby networks and their connected devices.
+BSSID is the network address. ESSID is its displayed name.
+CH is the channel number. AP PWR is the access point signal. In the lower
+table, AP BSSID repeats for each connected device. STATION is that device's address and STA PWR is its signal. The two PWR readings are separate.
+Ctrl+C stops this first survey and returns to the prompt.
+
+Record one network
+Copy the BSSID and CH from the same row you want to investigate.
+Replace the sample values below with those exact table values.
+Type airodump-ng --bssid 02:11:22:33:44:55 -c 6 -w neighbor wlan0mon &
+Here --bssid is followed by the copied BSSID. -c is followed by the copied
+channel. -w neighbor chooses the output file name. This creates neighbor-01.cap.
+The final & is one character. It starts recording in the background and
+returns you to the prompt. Type it once. It is not part of the file name.
+To stop the background survey later, type jobs, then kill %1 (use the job
+number shown by jobs).
+
+Collect an access echo
+Copy a STATION value from the live table for that same network.
+Type aireplay-ng --deauth 5 -a 02:11:22:33:44:55 -c 06:AA:BB:CC:DD:EE wlan0mon
+Replace the -a value with the network BSSID and the -c value with that
+station's address. A sleeping or weak station may not respond. Try a listed
+active station. Keep the survey recording while you do this.
+
+Recover a key
+Type ls /usr/share/wordlists
+Choose a list name shown by that command. The network name can suggest one.
+Type aircrack-ng -w /usr/share/wordlists/pets.txt neighbor-01.cap
+Replace pets.txt with your chosen list and neighbor-01.cap with your capture.
+If analysis finishes without a key, try another listed word list.
+
+Reconnect
+Type airmon-ng stop wlan0mon
+Click the Wi-Fi icon beside the clock. Select the matching ESSID and connect.
+The recovered key is accepted by Network Manager.
+
+Command notation
+BSSID, CH, STATION and file names in examples are placeholders. Substitute
+values shown in your own table. AP means access point, the wireless router.
+A single & at the end runs a job in the background. Ctrl+C stops a foreground
+job. Ctrl+Z sends the current live display to the background. Use fg to
+return to it and jobs to see background job numbers.
+All addresses and captures are generated inside this game.
+"""
+var is_player_device: bool
 
 func _init(registry: Dictionary, id: String, user: Dictionary, stamp: float, fresh := true):
 	device = registry.devices[id]
 	account = user
+	is_player_device = user.user_id == registry.meta.player_id
 	home = "/home/" + user.username
 	var tier: int = TIERS[device.hardware]
 	hardware = {"cpu":tier, "ram":512*tier, "storage":1048576*tier}
@@ -34,12 +88,13 @@ func _init(registry: Dictionary, id: String, user: Dictionary, stamp: float, fre
 		_put("/var/log/boot",OS_NAME + " • " + device.hostname,"system",640)
 		for suffix in ["","/Desktop","/Downloads","/Documents","/Pictures","/notes"]:
 			_put(home + suffix,null,user.id,700)
-		if user.user_id == registry.meta.player_id:
+		if is_player_device:
 			_put("/usr/share",null,"system",755)
 			_put("/usr/share/wordlists",null,"system",755)
 			for list in Wireless.WORDLISTS:
 				_put("/usr/share/wordlists/"+list+".txt",Wireless.lines(list),"system",644)
 			_put(home+"/readme","No handler. No salary. Pick your own jobs.\nSee notes/drop.",user.id,600)
+			install_wifi_notes()
 			_put(home+"/notes/drop","Someone left a second key under the mat. I live alone.",user.id,600)
 		else:
 			var person: Dictionary = registry.people[user.user_id]
@@ -95,7 +150,16 @@ func restore(data: Variant) -> bool:
 		start("kernel",96)
 		processes.kernel.since = int(boot)
 	history = data.history
-	return usage("/") <= hardware.storage
+	if usage("/") > hardware.storage:
+		return false
+	if is_player_device:
+		install_wifi_notes()
+	return true
+
+func install_wifi_notes():
+	var path := home+"/Documents/wifi-guide.txt"
+	if not nodes.has(path) and directory(parent(path)) and usage("/") + WIFI_NOTES.to_utf8_buffer().size() <= hardware.storage:
+		_put(path,WIFI_NOTES,account.id,600)
 
 func _put(path, content, owner, mode):
 	nodes[path] = {"text":content,"owner":owner,"mode":mode,"created":int(now),"modified":int(now)}

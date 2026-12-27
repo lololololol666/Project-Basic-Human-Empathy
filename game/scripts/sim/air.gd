@@ -3,9 +3,9 @@ extends RefCounted
 
 const MANUAL := {
 	"airmon-ng":"usage: airmon-ng [start|stop <interface>] [channel]\n\nWith no arguments, lists wireless interfaces. 'start wlan0' creates the monitor interface wlan0mon and drops any Wi-Fi connection. 'stop wlan0mon' returns the card to normal use.",
-	"airodump-ng":"usage: airodump-ng [--bssid <AP>] [-c <channel>] [-w <prefix>] wlan0mon [&]\n\nLive table of access points and stations. Without -c the card hops between channels and cannot record a handshake.\n  -w prefix   write prefix-01.cap and prefix-01.csv\n  --bssid AP  show one network only\n  &           run in the background\nCtrl+C stops. Ctrl+Z moves it to the background (jobs, fg, kill %N).\nPWR is signal in dBm: closer to 0 is stronger. A station appears while its device is connected.",
+	"airodump-ng":"usage: airodump-ng [--bssid <AP>] [-c <channel>] [-w <prefix>] wlan0mon [&]\n\nLive table of access points and stations. Without -c the card hops between channels and cannot record an access echo.\nBSSID is the network address. CH is the channel from the table. ESSID is the network name.\n  -w prefix   save prefix-01.cap\n  --bssid BSSID  filter to one network\n  & runs in background. Ctrl+C stops the live foreground survey. Ctrl+Z backgrounds it.",
 	"aireplay-ng":"usage: aireplay-ng --deauth <count> -a <AP> [-c <station>] wlan0mon\n\nSends an in-game pulse. A device that responds reconnects and emits an access echo. 'ACKs' shows how many frames the device answered. The card must be on the network's channel. Sleeping or weak devices may not answer.",
-	"aircrack-ng":"usage: aircrack-ng [-w <wordlist>] [-b <AP>] <file.cap> [&]\n\nWithout -w, lists the networks in a capture. With -w, compares entries against the fictional key for a recorded echo. A passphrase that is not in the list is not found.\nLists are in /usr/share/wordlists. Network names often hint at which one fits. You can also write your own.\n\nTypical sequence:\n  airmon-ng start wlan0\n  airodump-ng wlan0mon\n  airodump-ng --bssid AP -c CH -w cap wlan0mon &\n  aireplay-ng --deauth 5 -a AP -c STATION wlan0mon\n  aircrack-ng -w /usr/share/wordlists/NAME.txt cap-01.cap\n  airmon-ng stop wlan0mon\nThen join with Network Manager.",
+	"aircrack-ng":"usage: aircrack-ng [-w <wordlist>] [-b <AP>] <file.cap> [&]\n\nWithout -w, lists the networks in a capture. With -w, compares entries against the fictional key for a recorded echo. A passphrase that is not in the list is not found.\nLists are in /usr/share/wordlists. Network names often hint at which one fits. You can also write your own.\n\nRead Documents/wifi-guide.txt for a step-by-step example explaining BSSID, CH, station addresses, capture names and the final &.",
 	"jobs":"usage: jobs\nLists background tools.", "fg":"usage: fg [%N]\nBrings a background tool to the screen.",
 	"kill":"usage: kill %N\nStops a background tool."}
 const RECONNECT := 180.0
@@ -114,10 +114,10 @@ func _airodump(pc, session: Dictionary, w, args: Array, background: bool) -> Str
 		return _fail("Reed radio busy (airodump-ng is already running)")
 	var job := {"kind":"airodump","line":"airodump-ng "+" ".join(args),"start":pc.now,"pc":weakref(pc),
 		"bssid":"","channel":0,"file":"","shake":"","present":{},"checked":pc.now}
-	if o.has("-a"):
-		if str(o["-a"]).split(":").size()!=6:
-			return _fail("\"%s\" is not a valid BSSID" % o["-a"])
-		job.bssid = o["-a"].to_upper()
+	if o.has("--bssid"):
+		if str(o["--bssid"]).split(":").size()!=6:
+			return _fail("\"%s\" is not a valid BSSID" % o["--bssid"])
+		job.bssid = o["--bssid"].to_upper()
 	if o.has("-c"):
 		if not o["-c"].is_valid_int() or int(o["-c"])<1 or int(o["-c"])>13:
 			return _fail("invalid channel")
@@ -334,6 +334,14 @@ func stop(id: int):
 	if foreground==id:
 		foreground = 0
 
+func stop_all():
+	for id in jobs.keys():
+		stop(id)
+	foreground = 0
+	pending.clear()
+	feed.clear()
+	monitor = false
+
 ## Text of the live screen for a job.
 func screen(net, id: int) -> String:
 	var job: Dictionary = jobs.get(id,{})
@@ -367,7 +375,7 @@ func screen_dump(net, job: Dictionary) -> String:
 			data += frames*rate/8
 			clients.append(" %s  %s  %4d   54e- 1e %6d %7d" % [ap.bssid,s.mac,w.power(id)+s.offset,0 if w.power(id)+s.offset>WEAK else 12,frames])
 		rows.append(" %s  %3d  %7d  %5d  %2d  130   WPA2 CCMP   PSK  %s" % [ap.bssid,w.power(id),2+elapsed/6,data,ap.channel,"<length:  0>" if ap.hidden else ap.ssid])
-	rows.append_array(PackedStringArray([""," BSSID              STATION            PWR   Rate    Lost   Frames",""]))
+	rows.append_array(PackedStringArray([""," AP BSSID           STATION            STA PWR  Rate    Lost   Frames",""]))
 	rows.append_array(clients)
 	job.table = "\n".join(rows)
 	return job.table

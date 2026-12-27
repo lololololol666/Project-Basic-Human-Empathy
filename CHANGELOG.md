@@ -2,7 +2,9 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+- Added tabs to Editor and Terminal. Closing Terminal stops its jobs. Jobs run in the background when you leave the desktop.
 ### Wireless redesign
+- Fixed the survey network filter, clarified AP versus station signal labels, made live controls visible above the table, and added in-game wireless field notes in Documents.
 - Replaced airscan and the tuning dial with simulated airmon-ng, airodump-ng, aireplay-ng and aircrack-ng: live tables, background jobs, virtual capture files and word lists, station presence from NPC schedules.
 - Kali-style terminal with inline two-line prompt.
 - One market per world (generator 2), with no market Wi-Fi. Start a new game.

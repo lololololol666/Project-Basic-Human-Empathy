@@ -20,6 +20,14 @@ virtual path and press Save. A conflicting edit requires another filename.
 Use the Files toolbar or right-click for operations and properties. Cut then
 Paste moves an item. Delete accepts files and empty folders.
 
+Use **New tab** in Editor to start another note. Opening a file from Files
+also opens it in a tab. Switching tabs keeps unsaved text in memory.
+Use **+ New shell** to open another terminal tab. Each shell shows its own
+prompt and scrollback. The tabs share the same job list. Closing Terminal
+with the window close button or `exit` closes every shell tab and stops
+its jobs. Leaving the desktop keeps jobs running in the background.
+Reopen Terminal and use `jobs` to see them.
+
 Drag a window title to move it. Drag the bottom edge to resize. Double-click
 the title or press the square to maximize and restore. Click a task to switch
 to it or minimize the active window. **System** shows this device's resources and Wi-Fi state. Open **Network** or click the signal bars to manage connections using keys recovered in Terminal (`man aircrack-ng`).

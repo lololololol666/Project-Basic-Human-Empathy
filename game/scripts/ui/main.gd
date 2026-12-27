@@ -121,14 +121,19 @@ func _notification(what):
 				space.free()
 
 func screen(next: String):
-	if mode=="desktop":
-		desk.shutdown()
-		desk = null
+	if mode=="desktop" and desk and next!="desktop":
+		# Leaving the laptop hides its session. Keep the desktop node alive so
+		# application windows, editor buffers and terminal tabs survive Esc.
+		desk.visible = false
 	running = false
 	for child in hud.get_children():
+		if child == desk:
+			continue
 		hud.remove_child(child)
 		child.queue_free()
 	mode = next
+	if mode=="desktop" and desk:
+		desk.visible = true
 	sim.paused = mode not in ["walk","desktop"]
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == "walk" else Input.MOUSE_MODE_VISIBLE
 
@@ -204,6 +209,10 @@ func start(restore: bool):
 	if not next.ensure_world():
 		menu(false,"Could not create the world.")
 		return
+	if desk and desk.world != next:
+		desk.pc.network.wifi.tools.stop_all()
+		desk.queue_free()
+		desk = null
 	sim = next
 	reset_pose()
 	walk()
@@ -291,8 +300,11 @@ func _input(event):
 func desktop(app := ""):
 	if mode != "desktop":
 		screen("desktop")
+	if not desk:
 		desk = Desktop.new()
 		hud.add_child(desk)
 		desk.setup(sim)
+	else:
+		desk.visible = true
 	if app != "":
 		desk.launch(app)
