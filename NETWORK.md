@@ -5,7 +5,7 @@ New games start offline. The wireless tools imitate a fictional Reed wireless co
 ```
 airmon-ng start wlan0                              # monitor mode; Wi-Fi drops
 airodump-ng wlan0mon                               # find a network (Ctrl+C to stop)
-airodump-ng -a AP --channel CH -w cap wlan0mon &     # record it in the background
+airodump-ng --bssid AP -c CH -w cap wlan0mon &     # record it in the background
 aireplay-ng --deauth 5 -a AP -c STATION wlan0mon   # make one device reconnect
 aircrack-ng -w /usr/share/wordlists/NAME.txt cap-01.cap
 airmon-ng stop wlan0mon                            # then join with Network Manager

@@ -10,6 +10,8 @@ var banner := RichTextLabel.new()
 var sign_label := Label.new()
 var scan := RichTextLabel.new()
 var live := 0
+var parked_job := 0
+var cwd := ""
 var index := 0
 var draft := ""
 const View = preload("../sim/net_console.gd")
@@ -21,6 +23,7 @@ const USER := Color("4d8dff")
 
 func setup(manager):
 	desk = manager
+	cwd = desk.world.device.cwd
 	field.set_meta("terminal",self)
 	index = desk.pc.history.size()
 	var backing := PanelContainer.new()
@@ -135,7 +138,7 @@ func submit(line):
 		field.grab_focus()
 
 func _input(event):
-	if not event is InputEventKey or not event.pressed or desk.active!="Terminal":
+	if not is_visible_in_tree() or not event is InputEventKey or not event.pressed or desk.active!="Terminal":
 		return
 	if live:
 		if event.keycode==KEY_ESCAPE:
@@ -227,7 +230,7 @@ func draw_live():
 	var net = desk.pc.network
 	var text: String = net.wifi.tools.screen(net,live)
 	scan.clear()
-	scan.add_text(text+"\n\n Ctrl+C stop    Ctrl+Z background")
+	scan.add_text(" Ctrl+C  Stop     Ctrl+Z  Keep running and return to shell\n\n"+text)
 
 func pulse():
 	if not is_visible_in_tree():

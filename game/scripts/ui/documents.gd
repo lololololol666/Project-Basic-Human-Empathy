@@ -12,6 +12,9 @@ var popup: PopupMenu
 var clipboard := ""
 var cut := false
 var dirty := false
+var tabs: TabBar
+var buffers: Array[Dictionary] = []
+var active_tab := -1
 var text: TextEdit
 var filename: LineEdit
 var notice: Label
@@ -158,9 +161,13 @@ func change(op,args) -> bool:
 	return message==""
 
 func editor(body):
+	tabs = TabBar.new()
+	body.add_child(tabs)
+	tabs.tab_changed.connect(switch_tab)
 	var bar := HBoxContainer.new()
 	body.add_child(bar)
-	desk.button(bar,"New",open_file.bind(""))
+	desk.button(bar,"New tab",open_file.bind(""))
+	desk.button(bar,"Close tab",close_tab)
 	filename = field(bar)
 	filename.placeholder_text = "Virtual path, e.g. ~/memo.txt"
 	desk.button(bar,"Save",save)
@@ -178,25 +185,68 @@ func editor(body):
 	text.text_changed.connect(func():
 		dirty = true
 		notice.text = "●  Unsaved changes")
-	original = ""
-	saved_path = ""
+	add_tab("","")
 
-func open_file(path,force := false):
-	if dirty and not force:
-		desk.ask(open_file.bind(path,true))
+func has_unsaved() -> bool:
+	for i in buffers.size():
+		if (dirty if i==active_tab else buffers[i].dirty):
+			return true
+	return false
+
+func reset_editor():
+	buffers.clear()
+	active_tab = -1
+	dirty = false
+
+func switch_tab(index: int):
+	if index<0 or index>=buffers.size():
 		return
+	if active_tab>=0 and active_tab!=index:
+		buffers[active_tab] = {"path":saved_path,"name":filename.text,"original":original,"text":text.text,"dirty":dirty}
+	active_tab = index
+	var buffer := buffers[index]
+	filename.text = buffer.name
+	saved_path = buffer.path
+	original = buffer.original
+	text.text = buffer.text
+	text.clear_undo_history()
+	dirty = buffer.dirty
+	notice.text = "●  Unsaved changes" if dirty else ""
+
+func add_tab(path: String, value: String):
+	buffers.append({"path":path,"name":path,"original":value,"text":value,"dirty":false})
+	tabs.add_tab(path.get_file() if path!="" else "Untitled")
+	var index := buffers.size()-1
+	if tabs.current_tab!=index:
+		tabs.current_tab = index
+	if active_tab!=index:
+		switch_tab(index)
+
+func close_tab(force := false):
+	if dirty and not force:
+		desk.ask(close_tab.bind(true))
+		return
+	var index := active_tab
+	active_tab = -1
+	buffers.remove_at(index)
+	tabs.remove_tab(index)
+	if buffers.is_empty():
+		add_tab("","")
+	elif active_tab<0:
+		switch_tab(tabs.current_tab)
+
+func open_file(path):
 	var value: String = "" if path=="" else pc.read(path)
 	if path!="" and pc.error!="":
 		status.text = pc.error
 		return
 	desk.launch("Editor")
-	filename.text = path
-	saved_path = path
-	original = value
-	text.text = value
-	text.clear_undo_history()
-	dirty = false
-	notice.text = "New document" if path=="" else "Opened"
+	if path!="":
+		for i in buffers.size():
+			if (saved_path if i==active_tab else buffers[i].path)==path:
+				tabs.current_tab = i
+				return
+	add_tab(path,value)
 
 func save():
 	var path: String = pc.resolve(filename.text,pc.home,true)
@@ -214,4 +264,5 @@ func save():
 	saved_path = path
 	filename.text = path
 	dirty = false
+	tabs.set_tab_title(active_tab,path.get_file())
 	notice.text = "Saved"

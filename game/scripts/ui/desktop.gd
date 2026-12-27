@@ -157,11 +157,32 @@ func launch(app: String):
 	tasks[app] = task
 	match app:
 		"Terminal":
-			var terminal := Terminal.new()
-			body.add_child(terminal)
-			terminal.size_flags_vertical = SIZE_EXPAND_FILL
-			terminal.setup(self)
-			inputs[app] = terminal.field
+			var controls := HBoxContainer.new()
+			body.add_child(controls)
+			var tabs := TabContainer.new()
+			body.add_child(tabs)
+			tabs.size_flags_vertical = SIZE_EXPAND_FILL
+			var add_terminal := func():
+				var terminal := Terminal.new()
+				terminal.name = "Shell %d" % (tabs.get_tab_count()+1)
+				tabs.add_child(terminal)
+				terminal.setup(self)
+				tabs.current_tab = tabs.get_tab_count()-1
+			add_terminal.call()
+			inputs[app] = tabs.get_current_tab_control().field
+			tabs.tab_changed.connect(func(_index):
+				var tools = pc.network.wifi.tools
+				var previous = inputs.Terminal.get_meta("terminal")
+				previous.parked_job = tools.foreground
+				previous.cwd = world.device.cwd
+				var current = tabs.get_current_tab_control()
+				world.device.cwd = current.cwd
+				tools.foreground = current.parked_job if tools.jobs.has(current.parked_job) else 0
+				inputs.Terminal = current.field
+				current.update_prompt()
+				current.pulse()
+				focus("Terminal"))
+			button(controls,"+ New shell",add_terminal)
 		"Files": docs.files(body)
 		"Editor": docs.editor(body)
 		"Network":
@@ -293,11 +314,13 @@ func ask(action: Callable):
 	confirm.popup_centered()
 
 func close(app,force := false):
-	if app=="Editor" and docs.dirty and not force:
+	if app=="Editor" and docs.has_unsaved() and not force:
 		ask(close.bind(app,true))
 		return
 	if app=="Editor":
-		docs.dirty = false
+		docs.reset_editor()
+	if app=="Terminal":
+		pc.network.wifi.tools.stop_all()
 	minimize(app)
 	windows[app].queue_free()
 	tasks[app].queue_free()
@@ -305,12 +328,13 @@ func close(app,force := false):
 		map.erase(app)
 
 func request_exit(action):
-	if docs.dirty:
+	if docs.has_unsaved():
 		ask(action)
 	else:
 		action.call()
 
 func shutdown():
+	pc.network.wifi.tools.foreground = 0
 	for app in windows:
 		pc.processes.erase(app)
 	docs = null

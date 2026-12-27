@@ -140,6 +140,18 @@ static func desktop(game,tree,check):
 	check.call(not game.sim.command("ps").contains("Editor"),"close process")
 	game.sim.command("mv example.txt renamed")
 	check.call(docs.list.get_item_metadata(0).ends_with("/renamed"),"live file refresh")
+	var terminal_tabs: TabContainer = desk.windows.Terminal.find_children("*","TabContainer",true,false)[0]
+	var shell_count := terminal_tabs.get_tab_count()
+	for item in desk.windows.Terminal.find_children("*","Button",true,false):
+		if item.text=="+ New shell":
+			item.pressed.emit()
+			break
+	check.call(terminal_tabs.get_tab_count()==shell_count+1,"multiple terminal shells")
+	var retained_desk = desk
+	game.walk()
+	check.call(not retained_desk.visible and game.desk==retained_desk,"leave laptop retains desktop session")
+	game.desktop()
+	check.call(game.desk==retained_desk and retained_desk.visible and terminal_tabs.get_tab_count()==shell_count+1 and retained_desk.windows.has("Terminal"),"reopen laptop restores terminal tabs and windows")
 	if DisplayServer.get_name()!="headless":
 		await tree.process_frame
 		var frame = desk.windows.Terminal
