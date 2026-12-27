@@ -125,4 +125,4 @@ hardware is unmeasured.
 
 ## Save version 6
 
-The [Reed exchange](NETWORK.md) binds segments to existing properties and departments, and interfaces and services to device IDs. Version 6 adds wireless configuration, profiles, scoped leases and wireless fragments.
+The [Reed exchange](NETWORK.md) binds segments to existing properties and departments, and interfaces and services to device IDs. Version 6 adds wireless configuration, profiles, scoped leases and recovered wireless keys.

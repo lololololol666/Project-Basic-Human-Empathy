@@ -3,7 +3,7 @@ extends RefCounted
 ## All numbers are ints so that data survives a JSON round trip unchanged.
 
 const Pools = preload("pools.gd")
-const VERSION := 1
+const VERSION := 2
 const DEFAULT_POPULATION := 24
 const MIN_POPULATION := 10
 const MAX_POPULATION := 1000
@@ -160,7 +160,7 @@ func _employment():
 	var civilians := order.slice(staff)
 	for i in civilians.size():
 		var person: Dictionary = _data.people[civilians[i]]
-		# The first two civilians own the guaranteed commercial properties.
+		# At least two civilians are self-employed; the first one found runs the market.
 		var status: String = "self_employed" if i < 2 else _pick(
 			["self_employed","unemployed","retired","student"])
 		person.status = status
@@ -207,11 +207,20 @@ func _properties(households: Array):
 		department_offices[departments[i]] = offices[i % offices.size()]
 	for id in _employees:
 		_data.people[id].workplace_id = department_offices[_data.people[id].department_id]
+	var market := ""
 	for id in _npcs:
 		var person: Dictionary = _data.people[id]
-		if person.status == "self_employed":
-			var shop := _property("commercial", id, person.last + " " + _pick(Pools.SHOPS))
-			person.workplace_id = shop
+		if person.status != "self_employed":
+			continue
+		if market == "":
+			market = _property("commercial", id, person.last + " Market")
+			person.workplace_id = market
+			person.occupation = "Shopkeeper"
+		else:
+			# One market per world; everyone else self-employed works from home.
+			person.workplace_id = person.residence_id
+			if person.occupation == "Shopkeeper":
+				person.occupation = "Repair Technician"
 
 # --- 4 (continued). relationships, once homes and jobs are known ---
 func _link(seen: Dictionary, kind: String, from: String, to: String):

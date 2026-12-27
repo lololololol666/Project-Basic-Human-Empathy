@@ -1,8 +1,25 @@
 # Reed OS networking
 
-New games start offline with no home access point or saved credentials. In Terminal run `airscan`. Use ↑/↓ and Enter to inspect a nearby residential network. A sealed signal yields nothing. For a fictional echo, follow the trace with ←/→ and press Space at 100%. Collect three fragments as the peak moves. Press M to load the generated key in Network Manager and choose Connect or Switch. Esc backs out.
+New games start offline. The wireless tools imitate a fictional Reed wireless console but are written from scratch in GDScript: they read and write game state and virtual files only.
 
-The signal bars open Network Manager. Open guest access is local only. A failed password leaves the current link intact. Switching interrupts sessions and changes the active lease, gateway and discovery scope. Profiles and fragment counts persist in current saves. Start fresh with this build.
+```
+reed-radio start wlan0                              # monitor mode; Wi-Fi drops
+reed-survey reed-monitor                               # find a network (Ctrl+C to stop)
+reed-survey --network AP --channel CH --output cap reed-monitor &     # record it in the background
+reed-pulse --burst 5 --network AP --station STATION reed-monitor   # make one device reconnect
+reed-analyse --list /usr/share/wordlists/NAME.txt cap-01.cap
+reed-radio stop reed-monitor                            # then join with Network Manager
+```
+
+- Each home's stations are its residents' phones (present when they are home, asleep when they sleep) and computers left online. A device arriving home also produces a handshake.
+- A handshake needs the capture running on the network's channel and a strong enough signal. Sleeping phones ignore a reconnect pulse.
+- Word lists are virtual files; you can write your own. Some passphrases are in none of them. Network names hint at the right list.
+- Capture files stay in the filesystem and can be analysed later. Editing them cannot grant a key.
+- `jobs`, `fg`, `kill %N`, `&`, Ctrl+Z and Ctrl+C manage live tools. `man NAME` or `NAME --help` documents each.
+- Jobs and monitor mode end on reload. Each world has one market, without Wi-Fi.
+- **Start a new game: saves from earlier builds are not supported.**
+
+The signal bars open Network Manager. All visible networks need a password. A failed password leaves the current link intact. Switching interrupts sessions and changes the active lease, gateway and discovery scope.
 
 ## Terminal reference
 
@@ -12,7 +29,8 @@ The signal bars open Network Manager. Open guest access is local only. A failed 
 | `routes`, `ip route`, `route` | Local subnet and default route |
 | `resolve NAME`, `nslookup NAME` | Name lookup |
 | `reach TARGET`, `ping TARGET` | Reply and delay in milliseconds |
-| `airscan` | Wireless survey and echo dial |
+| `reed-radio`, `reed-survey`, `reed-pulse`, `reed-analyse` | Simulated wireless tools |
+| `jobs`, `fg`, `kill` | Background tools |
 | `recon local`, `recon public`, `recon known` | Current devices, public listings or remembered hosts |
 | `probe TARGET` | Advertised ports, transport, service, software and access |
 | `hosts` | Last inspection or reachability record per host |
@@ -22,4 +40,4 @@ The signal bars open Network Manager. Open guest access is local only. A failed 
 | `netlog` | Recent local outcomes in game day and time |
 | `man COMMAND` | Command documentation |
 
-The offline simulation uses generated property locations, distance-based signal, synthetic activity and per-network private /24 leases. Public listings use documentation addresses and .example names. The echo mechanic is entirely fictional. No wireless hardware, real passwords or host networking are involved.
+The offline simulation uses generated property locations, distance-based signal, synthetic activity and per-network private /24 leases. Public listings use documentation addresses and .example names. The wireless mechanics are entirely fictional. No wireless hardware, real passwords or host networking are involved.

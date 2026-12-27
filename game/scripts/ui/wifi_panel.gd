@@ -31,6 +31,7 @@ static func color(value: String) -> Color:
 static func icon(net) -> String:
 	var state: String = net.wifi.status(net)
 	match state:
+		"Monitor mode": return "◉ mon"
 		"Connecting": return "◌ …"
 		"Disconnected": return "▂▄▆ ×"
 		"Unavailable": return "×"
@@ -68,19 +69,13 @@ func setup(manager):
 	connect_button = desk.button(actions,"Connect",toggle)
 	feedback = desk.label(page,"",GOLD)
 	feedback.clip_text = true
-	feedback.text = "Offline · Run airscan in Terminal to find an access key." if w.joined=="" else ""
+	feedback.text = "Offline · No saved networks." if w.joined=="" else ""
 	password.text_submitted.connect(func(_text): toggle())
 	var timer := Timer.new()
 	add_child(timer)
 	timer.timeout.connect(update)
 	timer.start(0.4)
 	refresh()
-
-func use_key(id):
-	selected = id
-	refresh()
-	password.text = w.recovered(id)
-	feedback.text = "Recovered key loaded · Press "+connect_button.text if password.visible else "Saved profile available"
 
 func refresh():
 	list.clear()
@@ -139,4 +134,4 @@ func update():
 		detail.text = "%s    %s    %d%%    %s" % [w.aps[selected].ssid,w.aps[selected].security,w.nearby[selected],"Saved profile" if w.profiles.has(selected) else "No profile"]
 		password.visible = not w.profiles.has(selected) and w.aps[selected].security!="Open"
 		connect_button.text = "Disconnect" if selected==w.joined else ("Switch" if w.joined!="" else "Connect")
-		connect_button.disabled = w.pending!="" or (not w.active(selected) and selected!=w.joined)
+		connect_button.disabled = w.tools.monitor or w.pending!="" or (not w.active(selected) and selected!=w.joined)

@@ -249,8 +249,8 @@ func focus(app):
 		tasks[key].modulate = MINT if key==app else Color.WHITE
 		windows[key].add_theme_stylebox_override("panel",style(Color("172737") if key==app else Color("101b28")))
 	if inputs.has(app):
-		if app=="Terminal" and inputs[app].get_parent().get_parent().stage!="":
-			inputs[app].get_parent().get_parent().scan.grab_focus()
+		if app=="Terminal" and inputs[app].get_meta("terminal").live:
+			inputs[app].get_meta("terminal").scan.grab_focus()
 		else:
 			inputs[app].grab_focus()
 	else:

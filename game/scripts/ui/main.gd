@@ -267,7 +267,7 @@ func _input(event):
 	if event is InputEventKey and event.physical_keycode==KEY_SHIFT and event.location!=KEY_LOCATION_RIGHT:
 		running = mode=="walk" and event.pressed
 	if mode=="desktop" and event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
-		if desk.active=="Terminal" and desk.inputs.Terminal.get_parent().get_parent().back():
+		if desk.active=="Terminal" and desk.inputs.Terminal.get_meta("terminal").back():
 			get_viewport().set_input_as_handled()
 			return
 		desk.request_exit(walk)

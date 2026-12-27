@@ -23,7 +23,6 @@ const INDUSTRIES := {
 	"consulting": "Sells advice and discretion to private clients."}
 const STREETS := ["Alder","Brine","Copper","Dray","Ember","Foundry","Gallows","Harrow",
 	"Ivy","Juniper","Kiln","Lantern","Mercer","Nettle","Orchard","Pike"]
-const SHOPS := ["Cafe","Electronics Store","Convenience Store","Laundromat","Hardware Shop"]
 
 ## Department name -> job titles for non-managers.
 const DEPARTMENTS := {

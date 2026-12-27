@@ -120,7 +120,7 @@ static func run(check: Callable):
 		"schedule gap": func(d): d.world.schedules.values()[0].pop_back(),
 		"schedule junk": func(d): d.world.schedules.values()[0][0] = "x",
 		"foreign seed": func(d): d.world.meta.seed = 38,
-		"future generator": func(d): d.world.meta.generator_version = 2,
+		"future generator": func(d): d.world.meta.generator_version = 3,
 		"future save": func(d): d.version = 7}
 	for title in damage:
 		var broken: Dictionary = JSON.parse_string(good)
