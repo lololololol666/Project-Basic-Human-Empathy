@@ -30,7 +30,7 @@ Reopen Terminal and use `jobs` to see them.
 
 Drag a window title to move it. Drag the bottom edge to resize. Double-click
 the title or press the square to maximize and restore. Click a task to switch
-to it or minimize the active window. **System** shows this device's resources and Wi-Fi state. Open **Network** or click the signal bars to manage connections using keys recovered in Terminal (`man aircrack-ng`).
+to it or minimize the active window. **System** shows this device's resources and Wi-Fi state. Open **Network** or click the signal bars to manage connections using keys recovered in Terminal (`man wifi`).
 **Esc** disconnects and ends the apps. Confirm before discarding unsaved edits.
 Press **Esc** again for game settings and **Save Game**. Editor saves update
 the simulated disk in memory. Save Game is required to keep changes across
@@ -50,7 +50,7 @@ These are provisional speeds.
   case sensitive. The parser accepts one command of up to 1024 characters.
   Echo and [network commands](NETWORK.md) redirect. No pipes, wildcard expansion, escapes, substitution,
   scripting, executable loading or remote sessions.
-- **Help and session** — `help`, `man COMMAND` (usage), `history`, `clear`, `exit`.
+- **Help and session** — `help`, `man COMMAND` (usage; start with `man wifi`), `history`, `clear`, `exit`.
 - **Navigation** — `pwd`, `cd [dir]`, `ls [dir]`, `tree [dir]`.
 - **Text and metadata** — `cat file`, `stat path`, `file path`, `echo text`,
   `echo text > path` replaces, `echo text >> path` appends a line.

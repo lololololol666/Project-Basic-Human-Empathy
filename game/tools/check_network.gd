@@ -111,14 +111,16 @@ func graphical(_args):
 		for i in 240:
 			await physics_frame
 		terminal.pulse()
-		terminal.submit("aircrack-ng -w /usr/share/wordlists/%s.txt %s" % [r.secrets[id].list,file])
+		terminal.submit("aircrack-ng -w /usr/share/wordlists/universal.txt %s" % file)
 		for i in 60:
 			await physics_frame
 		terminal.pulse()
 		if id==targets[0]:
 			await shot("aircrack")
-		for i in 500:
+		for i in 3000:
 			await physics_frame
+			if r.recovered(id)!="":
+				break
 		terminal.pulse()
 		terminal.pulse()
 		check(r.recovered(id)!="" and terminal.live==0,"key recovered")

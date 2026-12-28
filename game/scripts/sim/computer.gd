@@ -18,57 +18,60 @@ var serial := 0
 var error := ""
 var shell = preload("shell.gd").new()
 const Wireless = preload("wireless.gd")
-const WIFI_NOTES := """Wireless field notes
+const WIFI_NOTES := """Wireless field notes (game simulation)
 
-Start
-Type airmon-ng start wlan0
-This switches the game adapter to monitor mode. Network Manager disconnects.
+For the complete beginner workflow, type: man wifi
+All addresses, signals, passphrases and captures are fictional game data.
 
-Find a neighbor
-Type airodump-ng wlan0mon
-The live table lists nearby networks and their connected devices.
-BSSID is the network address. ESSID is its displayed name.
-CH is the channel number. AP PWR is the access point signal. In the lower
-table, AP BSSID repeats for each connected device. STATION is that device's address and STA PWR is its signal. The two PWR readings are separate.
-Ctrl+C stops this first survey and returns to the prompt.
+Start monitor mode
+Type: airmon-ng start wlan0
+Expected: monitor mode enabled on wlan0mon. This disconnects Wi-Fi.
 
-Record one network
-Copy the BSSID and CH from the same row you want to investigate.
-Replace the sample values below with those exact table values.
-Type airodump-ng --bssid 02:11:22:33:44:55 -c 6 -w neighbor wlan0mon &
-Here --bssid is followed by the copied BSSID. -c is followed by the copied
-channel. -w neighbor chooses the output file name. This creates neighbor-01.cap.
-The final & is one character. It starts recording in the background and
-returns you to the prompt. Type it once. It is not part of the file name.
-To stop the background survey later, type jobs, then kill %1 (use the job
-number shown by jobs).
+Survey networks and stations
+Type: airodump-ng wlan0mon
+The AP table lists nearby networks with BSSID, CH, ESSID and AP PWR.
+The STATION table lists connected devices with STATION, STA PWR, STATE, NOTE
+and Frames. Copy a BSSID and CH from the AP table, then copy a STATION address
+for that same network. Ctrl+C stops the survey and returns to the prompt.
+A busy or idle station can answer a targeted pulse when STA PWR is stronger
+than -77 dBm. Asleep and weak stations cannot answer.
 
-Collect an access echo
-Copy a STATION value from the live table for that same network.
-Type aireplay-ng --deauth 5 -a 02:11:22:33:44:55 -c 06:AA:BB:CC:DD:EE wlan0mon
-Replace the -a value with the network BSSID and the -c value with that
-station's address. A sleeping or weak station may not respond. Try a listed
-active station. Keep the survey recording while you do this.
+Record a target and collect an access echo
+Type: airodump-ng --bssid BSSID -c CH -w neighbor wlan0mon &
+Expected: "[1] running in background" and a capture file neighbor-01.cap.
+The final & returns you to the prompt. Keep the capture running on the AP's
+channel. Type: aireplay-ng --deauth 5 -a BSSID -c STATION wlan0mon
+Expected: about 58 ACKs, "Reconnect pulse accepted" and an access echo after
+about 3 seconds of unpaused game time. The capture status changes to
+"access echo recorded" when it is saved.
+If the pulse fails, read the Reason line:
+- 0 ACKs: the station is absent or asleep. Copy a current station address.
+- 9 ACKs: STA PWR is too weak. Choose a stronger station or network.
+- Wrong channel: restart the capture with -c followed by the AP's CH.
+- No capture file: restart with -w followed by a prefix.
+Check the capture with: aircrack-ng neighbor-01.cap
+Expected: the network row shows "(1 handshake)".
 
-Recover a key
-Type ls /usr/share/wordlists
-Choose a list name shown by that command. The network name can suggest one.
-Type aircrack-ng -w /usr/share/wordlists/pets.txt neighbor-01.cap
-Replace pets.txt with your chosen list and neighbor-01.cap with your capture.
-If analysis finishes without a key, try another listed word list.
+Recover the passphrase
+Type: aircrack-ng -w /usr/share/wordlists/universal.txt neighbor-01.cap
+Expected: a progress screen, then "KEY FOUND! [ passphrase ]".
+If you see "KEY NOT FOUND", this list does not contain the passphrase. Some
+stronger networks use passphrases outside the list; try another network. You
+can also write a custom list, one exact candidate per line, and pass its path
+with -w. If you see "no ECHO data", repeat the capture and pulse steps.
 
 Reconnect
-Type airmon-ng stop wlan0mon
-Click the Wi-Fi icon beside the clock. Select the matching ESSID and connect.
-The recovered key is accepted by Network Manager.
+Type: airmon-ng stop wlan0mon
+Expected: monitor mode disabled and capture jobs stopped.
+Click the Wi-Fi icon beside the clock, select the network and connect.
+A recovered hidden network appears in Network Manager and can be selected.
+Network Manager refuses connections while monitor mode is active.
 
-Command notation
-BSSID, CH, STATION and file names in examples are placeholders. Substitute
-values shown in your own table. AP means access point, the wireless router.
-A single & at the end runs a job in the background. Ctrl+C stops a foreground
-job. Ctrl+Z sends the current live display to the background. Use fg to
-return to it and jobs to see background job numbers.
-All addresses and captures are generated inside this game.
+Jobs and help
+A single & runs a job in the background. Type jobs to list jobs, fg %N to
+return to one and kill %N to stop one. Ctrl+C stops a foreground live tool.
+Ctrl+Z keeps it running while returning to the shell.
+Use man wifi for the full workflow and man COMMAND for each tool.
 """
 var is_player_device: bool
 
@@ -91,8 +94,7 @@ func _init(registry: Dictionary, id: String, user: Dictionary, stamp: float, fre
 		if is_player_device:
 			_put("/usr/share",null,"system",755)
 			_put("/usr/share/wordlists",null,"system",755)
-			for list in Wireless.WORDLISTS:
-				_put("/usr/share/wordlists/"+list+".txt",Wireless.lines(list),"system",644)
+			_put("/usr/share/wordlists/"+Wireless.WORDLIST_NAME+".txt",Wireless.lines(),"system",644)
 			_put(home+"/readme","No handler. No salary. Pick your own jobs.\nSee notes/drop.",user.id,600)
 			install_wifi_notes()
 			_put(home+"/notes/drop","Someone left a second key under the mat. I live alone.",user.id,600)

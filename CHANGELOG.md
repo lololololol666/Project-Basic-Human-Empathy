@@ -5,6 +5,7 @@ Record implemented changes separately from proposals. Dates and version numbers 
 - Renamed the desktop operating system from Reed OS to GemOS, including the generated `gem-` laptop hostname prefix; legacy `reed-` saves migrate on load.
 - Added tabs to Editor and Terminal. Closing Terminal stops its jobs. Jobs run in the background when you leave the desktop.
 ### Wireless redesign
+- Consolidated all wireless wordlist candidates into one deduplicated `/usr/share/wordlists/universal.txt`, rewrote the wireless manuals around a canonical `man wifi` workflow, and clarified live capture status, station availability, failure reasons and completion notices. Recovered hidden networks now appear in Network Manager and connect.
 - Fixed the survey network filter, clarified AP versus station signal labels, made live controls visible above the table, and added in-game wireless field notes in Documents.
 - Replaced airscan and the tuning dial with simulated airmon-ng, airodump-ng, aireplay-ng and aircrack-ng: live tables, background jobs, virtual capture files and word lists, station presence from NPC schedules.
 - Kali-style terminal with inline two-line prompt.

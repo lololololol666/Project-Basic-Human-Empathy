@@ -5,15 +5,19 @@ const Layout = preload("layout.gd")
 const Registry = preload("population/registry.gd")
 const START := 22 * 3600
 const WEAK := -77
-const WORDLISTS := {
-	"orvel":["anchor","bridge","canyon","delta","ember","falcon","glacier","harbor","island","jetty","lagoon","meadow","nectar","orchard","prairie","summit"],
-	"kettle":["anise","basil","clove","cumin","fennel","ginger","mace","nutmeg","paprika","pepper","saffron","sage","sumac","thyme","vanilla","wasabi"],
-	"brightline":["array","beacon","cipher","dynamo","encoder","filter","grid","handset","lattice","matrix","node","packet","relay","signal","tensor","vector"],
-	"pets":["biscuit","bubbles","clover","coco","luna","mango","mochi","noodle","olive","peanut","pickle","pumpkin","shadow","sprout","waffle","ziggy"],
-	"garden":["aster","bramble","cedar","dahlia","fern","hazel","iris","jasmine","laurel","lilac","maple","moss","orchid","poppy","willow","yarrow"],
-	"stars":["altair","andromeda","antares","aquila","cassini","comet","cygnus","draco","lyra","meteor","nebula","nova","orion","pulsar","quasar","vega"]}
-const NAMES := {"orvel":"ORVEL","kettle":"Kettle","brightline":"BrightLine",
-	"pets":"PawPrints","garden":"PottingShed","stars":"NightSky"}
+const WORDLIST_NAME := "universal"
+const WORDLIST := ["altair","anchor","andromeda","anise","antares","aquila","array","aster","basil","beacon",
+	"biscuit","bramble","bridge","bubbles","canyon","cassini","cedar","cipher","clove","clover",
+	"coco","comet","cumin","cygnus","dahlia","delta","draco","dynamo","ember","encoder",
+	"falcon","fennel","fern","filter","ginger","glacier","grid","handset","harbor","hazel",
+	"iris","island","jasmine","jetty","lagoon","lattice","laurel","lilac","luna","lyra",
+	"mace","mango","maple","matrix","meadow","meteor","mochi","moss","nebula","nectar",
+	"node","noodle","nova","nutmeg","olive","orchard","orchid","orion","packet","paprika",
+	"peanut","pepper","pickle","poppy","prairie","pulsar","pumpkin","quasar","relay","saffron",
+	"sage","shadow","signal","sprout","sumac","summit","tensor","thyme","vanilla","vector",
+	"vega","waffle","wasabi","willow","yarrow","ziggy"]
+const WORDLIST_START_YEAR := 1975
+const WORDLIST_YEARS := 30
 var aps := {}
 var nearby := {}
 var profiles := {}
@@ -98,24 +102,24 @@ func build(net):
 	for id in aps:
 		var base := "%d/%s" % [seed_id,id]
 		var guessable: bool = easy.has(id) or (not near.has(id) and aps[id].zone!="exchange" and _number(base+"/weak")%2==0)
-		var list: String = WORDLISTS.keys()[_number(base+"/list")%WORDLISTS.size()] if guessable else ""
+		var list: String = WORDLIST_NAME if guessable else ""
 		var key: String = (base+"/strong").sha256_text().left(16)
 		if list!="":
-			key = WORDLISTS[list][_number(base+"/word")%16]+str(1975+_number(base+"/year")%30)
+			key = WORDLIST[_number(base+"/word")%WORDLIST.size()]+str(WORDLIST_START_YEAR+_number(base+"/year")%WORDLIST_YEARS)
 		secrets[id] = {"list":list,"key":key}
 		keys[id] = key
 		if aps[id].zone!="exchange":
-			aps[id].ssid = "%s-%s" % [NAMES[list] if list!="" else "HomeNet",aps[id].bssid.right(5).replace(":","")]
+			aps[id].ssid = "HomeNet-%s" % aps[id].bssid.right(5).replace(":","")
 	relocate(origin)
 
 static func _number(text: String) -> int:
 	return text.sha256_text().left(7).hex_to_int()
 
-## A shipped word list: each word followed by a year.
-static func lines(list: String) -> String:
+## The shipped universal word list: each word followed by a year.
+static func lines() -> String:
 	var out := PackedStringArray()
-	for word in WORDLISTS[list]:
-		for year in range(1975,2005):
+	for word in WORDLIST:
+		for year in range(WORDLIST_START_YEAR,WORDLIST_START_YEAR+WORDLIST_YEARS):
 			out.append(word+str(year))
 	return "\n".join(out)+"\n"
 
@@ -178,8 +182,9 @@ func relocate(point: Vector3):
 		if strength>0:
 			nearby[id] = strength
 
-func available(hidden := false) -> Array:
-	var result := nearby.keys().filter(func(id): return aps[id].hidden==hidden)
+func available(include_hidden := false) -> Array:
+	var result := nearby.keys().filter(func(id):
+		return include_hidden or not aps[id].hidden or solved.has(id) or profiles.has(id))
 	result.sort_custom(func(a,b): return (nearby[a]+(101 if a==joined else 0))>(nearby[b]+(101 if b==joined else 0)))
 	return result
 

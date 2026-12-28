@@ -1,5 +1,6 @@
 extends RefCounted
 const World = preload("../scripts/sim/world.gd")
+const Wireless = preload("../scripts/sim/wireless.gd")
 const SLOT = "user://phase23c-test.save"
 
 static func write(data):
@@ -31,9 +32,9 @@ static func recover(w, id) -> String:
 	w.command("airodump-ng --bssid %s -c %d -w /tmp/c wlan0mon &" % [ap.bssid,ap.channel])
 	var file: String = tools.jobs[tools.serial].file
 	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
-	w.advance(4)
+	w.advance(3.1)
 	w.command("aircrack-ng -w /usr/share/wordlists/%s.txt %s &" % [r.secrets[id].list,file])
-	w.advance(9)
+	w.advance(60)
 	w.command("airmon-ng stop wlan0mon")
 	return r.recovered(id)
 
@@ -57,26 +58,61 @@ static func workflow(check: Callable):
 	var tools = r.tools
 	var id: String = r.available().filter(func(x): return r.secrets[x].list!="")[0]
 	var ap: Dictionary = r.aps[id]
-	var words := "/usr/share/wordlists/%s.txt" % r.secrets[id].list
-	check.call(w.command("ls /usr/share/wordlists").contains("orvel.txt") and w.command("cat "+words).contains(r.keys[id]),"air: word lists are real files")
+	var words := "/usr/share/wordlists/universal.txt"
+	var listed: Array = w.command("ls /usr/share/wordlists").split("\n",false)
+	var entries: Array = w.command("cat "+words).strip_edges().split("\n",false)
+	var unique := {}
+	for entry in entries:
+		unique[entry] = true
+	check.call(listed==["universal.txt"] and entries.size()==Wireless.WORDLIST.size()*Wireless.WORDLIST_YEARS and unique.size()==entries.size() and entries.has(r.keys[id]),"air: one deduplicated universal word list is a real file")
+	var wifi_man: String = w.command("man wifi")
+	var manuals_ok: bool = wifi_man.contains("airmon-ng start wlan0") and wifi_man.contains(words) and wifi_man.contains("KEY NOT FOUND") and wifi_man.contains("MANAGING JOBS")
+	var manual_texts: Array = [wifi_man]
+	for tool in ["airmon-ng","airodump-ng","aireplay-ng","aircrack-ng"]:
+		var text: String = w.command("man "+tool)
+		manual_texts.append(text)
+		manuals_ok = manuals_ok and text.contains("USAGE") and text.contains("FAILURE CONDITIONS AND RECOVERY")
+	manuals_ok = manuals_ok and w.command("aircrack-ng --help")==w.command("man aircrack-ng")
+	var guide: String = w.command("cat Documents/wifi-guide.txt")
+	manual_texts.append(guide)
+	var stale_list := false
+	for text in manual_texts:
+		if text.contains("Choose a list name") or text.contains("another listed") or text.contains("hint at"):
+			stale_list = true
+		for line in text.split("\n"):
+			if line.contains("wordlists/") and not line.contains("universal.txt"):
+				stale_list = true
+	check.call(manuals_ok and not stale_list,"air: beginner manuals and canonical man wifi workflow")
+	check.call(guide.contains("man wifi") and guide.contains(words),"air: field notes match the universal workflow")
 	check.call(w.command("airodump-ng wlan0mon").contains("not in monitor mode") and w.command("aireplay-ng --deauth 5 -a %s wlan0mon" % ap.bssid).contains("not found"),"air: monitor mode required")
 	check.call(w.command("airmon-ng start wlan0").contains("wlan0mon") and r.status(n)=="Monitor mode" and n.join_wifi(id,r.keys[id]).contains("monitor"),"air: monitor mode blocks Network Manager")
 	w.command("airodump-ng wlan0mon")
 	var hop: int = tools.foreground
 	var table: String = tools.screen(n,hop)
 	check.call(hop>0 and table.contains(ap.bssid) and table.contains(ap.ssid) and table.contains("STATION"),"air: live table")
+	check.call(table.contains("Capture:") and table.contains("hopping") and table.contains("STATE") and table.contains("NOTE"),"air: live table shows capture status and station availability")
 	check.call(not table.contains(r.keys[id]) and w.registry.people.values().all(func(p): return p.is_player or not table.contains(p.last+" ")),"air: table exposes no key or identity")
 	check.call(w.command("airodump-ng wlan0mon").contains("busy") and w.command("jobs").contains("airodump-ng"),"air: one capture at a time")
 	tools.stop(hop)
 	var station := victim(w,id)
 	var other: int = [1,6,11].filter(func(c): return c!=ap.channel)[0]
 	w.command("airodump-ng -c %d wlan0mon &" % other)
-	check.call(w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac]).contains("but the AP uses channel"),"air: channel mismatch diagnosed")
+	var mismatch: String = w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
+	check.call(mismatch.contains("but the AP uses channel") and mismatch.contains("Restart airodump-ng with -c %d" % ap.channel),"air: channel mismatch diagnosed")
+	w.command("kill %"+str(tools.serial))
+	w.command("airodump-ng --bssid %s -c %d wlan0mon &" % [ap.bssid,ap.channel])
+	var no_file: String = w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
+	check.call(no_file.contains("Reconnect pulse accepted") and no_file.contains("no output file"),"air: pulse warns when capture has no output file")
+	tools.pending.clear()
 	w.command("kill %"+str(tools.serial))
 	w.command("airodump-ng --bssid %s -c %d -w cap wlan0mon &" % [ap.bssid,ap.channel])
 	var file := "cap-01.cap"
+	var expected_note: String = "active - answers pulse" if station.state=="busy" else "idle - target with -c"
+	var capture_screen: String = tools.screen(n,tools.serial)
+	check.call(capture_screen.contains("Capture:") and capture_screen.contains(file) and capture_screen.contains("waiting for access echo") and capture_screen.contains(station.mac) and capture_screen.contains(station.state) and capture_screen.contains(expected_note),"air: live capture shows progress and station state")
 	check.call(w.command("cat "+file).begins_with("REEDCAP") and w.command("aircrack-ng -w %s %s" % [words,file]).contains("no ECHO"),"air: capture without handshake")
-	check.call(w.command("aireplay-ng --deauth 5 -a %s -c 00:00:00:00:00:00 wlan0mon" % ap.bssid).contains("0| 0 ACKs") and tools.pending.is_empty(),"air: absent station gives no ACKs")
+	var absent: String = w.command("aireplay-ng --deauth 5 -a %s -c 00:00:00:00:00:00 wlan0mon" % ap.bssid)
+	check.call(absent.contains("0| 0 ACKs") and absent.contains("not currently connected") and tools.pending.is_empty(),"air: absent station gives no ACKs and a reason")
 	w.command("aireplay-ng --deauth 5 -a %s -c %s wlan0mon" % [ap.bssid,station.mac])
 	w.paused = true
 	w.advance(10)
@@ -84,6 +120,7 @@ static func workflow(check: Callable):
 	w.paused = false
 	w.advance(4)
 	check.call(w.command("cat "+file).contains("ECHO "+ap.bssid) and tools.feed.any(func(m): return m.contains("Access echo")),"air: handshake saved to capture")
+	check.call(tools.screen(n,tools.serial).contains("access echo recorded for "+ap.bssid),"air: live capture reports recorded access echo")
 	check.call(w.command("aircrack-ng "+file).contains("(1 handshake)"),"air: inspect capture")
 	w.command("echo wrong1234 > mine.txt")
 	w.command("aircrack-ng -w mine.txt "+file+" &")
@@ -102,15 +139,16 @@ static func workflow(check: Callable):
 	var restored := World.new(0)
 	var loaded := w.save_slot(SLOT) and restored.load_slot(SLOT)
 	if loaded:
-		restored.command("aircrack-ng -w %s /tmp/kept.cap" % words)
-		restored.advance(9)
-	check.call(loaded and restored.network.wifi.recovered(id)==r.keys[id],"air: recorded echo remains usable after reload")
+		restored.command("echo %s > /tmp/custom.txt" % r.keys[id])
+		restored.command("aircrack-ng -w /tmp/custom.txt /tmp/kept.cap")
+		restored.advance(1)
+	check.call(loaded and restored.network.wifi.recovered(id)==r.keys[id],"air: recorded echo remains usable after reload with a custom word list")
 	DirAccess.remove_absolute(SLOT)
 	w.command("aircrack-ng -w %s /tmp/kept.cap" % words)
 	var job: int = tools.foreground
 	w.advance(0.5)
 	check.call(job>0 and tools.screen(n,job).contains("keys tested") and tools.screen(n,job).contains("Current passphrase"),"air: progress output")
-	w.advance(9)
+	w.advance(60)
 	check.call(r.recovered(id)==r.keys[id] and tools.foreground==0 and tools.feed.back().contains("KEY FOUND! [ %s ]" % r.keys[id]),"air: copied capture cracked offline")
 	n.join_wifi(id,r.keys[id])
 	w.advance(1)
@@ -134,6 +172,26 @@ static func workflow(check: Callable):
 		if passive:
 			break
 	check.call(passive,"air: passive handshake when a device arrives home")
+	var hidden_checked := false
+	var hidden_ok := false
+	for seed_id in 60:
+		var sample := World.new(seed_id+1)
+		sample.ensure_world()
+		var s = sample.network.wifi
+		var candidates: Array = s.nearby.keys().filter(func(x): return s.aps[x].hidden and s.secrets[x].list!="" and s.power(x)+6>s.WEAK)
+		for hid in candidates:
+			if s.available().has(hid) or victim(sample,hid).is_empty():
+				continue
+			hidden_checked = true
+			var hidden_key: String = recover(sample,hid)
+			if hidden_key!="":
+				sample.network.join_wifi(hid,hidden_key)
+				sample.advance(1)
+				hidden_ok = s.available().has(hid) and s.solved.has(hid) and s.joined==hid and s.internet(sample.network)
+			break
+		if hidden_checked:
+			break
+	check.call(hidden_checked and hidden_ok,"air: recovered hidden network appears in Network Manager and connects")
 	var strong: Array = r.available().filter(func(x): return r.secrets[x].list=="")
 	check.call(not strong.is_empty() and r.keys[strong[0]].length()==16,"air: some networks resist word lists")
 	var solvable := true

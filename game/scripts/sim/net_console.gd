@@ -71,7 +71,7 @@ static func render(net, op: String, args: Array) -> String:
 	var src: String = net.player
 	var w = net.wifi
 	var lines := PackedStringArray()
-	var hint: String = " Check netinfo." if net.online(src) else " Connect with Network Manager (see airmon-ng --help)."
+	var hint: String = " Check netinfo." if net.online(src) else " Connect with Network Manager (see man wifi)."
 	op = ALIAS.get(op,op)
 	if op=="ip":
 		if args[0] not in ["addr","route"]:
