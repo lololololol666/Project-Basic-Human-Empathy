@@ -1,4 +1,4 @@
-# Reed OS networking
+# GemOS networking
 
 New games start offline. The wireless tools imitate a fictional Reed wireless console but are written from scratch in GDScript: they read and write game state and virtual files only.
 

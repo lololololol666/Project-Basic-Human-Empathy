@@ -23,6 +23,9 @@ static func run(check: Callable):
 	check.call(w.command("chmod 000 'a b'")=="" and w.command("cat 'a b'")=="Permission denied" and pc.write(home+"/a b","x")=="Permission denied","shared permission enforcement")
 	check.call(w.command("chmod 777 /etc")=="Permission denied" and w.command("rm -r /")=="Directory in use","root and protected modes")
 	check.call(w.command("hostname")==w.registry.devices[w.device.id].hostname and w.command("whoami")=="ash" and w.command("history").contains("chmod"),"identity and history")
+	check.call(w.command("uname")=="GemOS 1.0" and w.command("hostname")=="gem-0037"
+		and pc.nodes["/etc/hostname"].text=="gem-0037"
+		and pc.nodes["/var/log/boot"].text=="GemOS 1.0 • gem-0037","GemOS system identity and gem hostname")
 	check.call(w.command("ps").contains("kernel") and w.command("df").contains(str(pc.usage("/"))) and w.command("free").contains(str(pc.memory())),"live process and hardware")
 	check.call(pc.write(home+"/huge","x".repeat(pc.hardware.storage))=="Storage full" and not pc.nodes.has(home+"/huge"),"quota")
 	var remote = w.computer("device-0002")
@@ -98,7 +101,13 @@ static func desktop(game,tree,check):
 	key(KEY_E)
 	key(KEY_E,false)
 	var desk = game.desk
+	check.call(desk.panel.get_child(0).text.contains("GemOS"),"desktop launcher shows GemOS")
 	desk.launch("Terminal")
+	var host: String = game.sim.device.hostname
+	var terminal = desk.inputs.Terminal.get_meta("terminal")
+	check.call(host.begins_with("gem-") and terminal.banner.get_parsed_text().contains(host)
+		and desk.panel.get_children().any(func(c): return c is Label and c.text.contains(host)),
+		"terminal prompt and panel show gem hostname")
 	print("Desktop + terminal construction us ",Time.get_ticks_usec()-start)
 	await tree.process_frame
 	var input = desk.inputs.Terminal
@@ -138,6 +147,10 @@ static func desktop(game,tree,check):
 	desk.maximize("Terminal")
 	desk.close("Editor")
 	check.call(not game.sim.command("ps").contains("Editor"),"close process")
+	desk.launch("System")
+	var system_info: RichTextLabel = desk.windows.System.find_children("*","RichTextLabel",true,false)[0]
+	check.call(system_info.get_parsed_text().contains("GemOS 1.0   "+host+"   ash"),"system info shows GemOS and gem hostname")
+	desk.close("System")
 	game.sim.command("mv example.txt renamed")
 	check.call(docs.list.get_item_metadata(0).ends_with("/renamed"),"live file refresh")
 	var terminal_tabs: TabContainer = desk.windows.Terminal.find_children("*","TabContainer",true,false)[0]

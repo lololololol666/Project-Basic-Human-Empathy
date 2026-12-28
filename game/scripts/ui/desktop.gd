@@ -33,7 +33,7 @@ func _draw():
 			var y := 185.0 + i*4 + sin(x*0.006+i*0.019)*66 + cos(x*0.011-i*0.013)*23
 			line.append(Vector2(x,y))
 		draw_polyline(line,Color("1c4760").lerp(Color("40c9a9"),i/85.0)*Color(1,1,1,0.52),1.1,true)
-	draw_string(ThemeDB.fallback_font,Vector2(888,121),"R E E D   /   01",0,-1,25,MINT)
+	draw_string(ThemeDB.fallback_font,Vector2(888,121),"G E M O S   /   01",0,-1,25,MINT)
 
 func style(tint: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -97,7 +97,7 @@ func setup(sim):
 	panel.position = Vector2(8,607)
 	panel.size = Vector2(1136,35)
 	add_child(panel)
-	button(panel,"  ◈   Reed  ",launch.bind("Launcher")).modulate = MINT
+	button(panel,"  ◈   GemOS  ",launch.bind("Launcher")).modulate = MINT
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	panel.add_child(spacer)

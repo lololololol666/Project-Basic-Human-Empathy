@@ -61,6 +61,13 @@ static func run(check: Callable):
 	var laptop: Dictionary = world.registry.devices[world.device.id]
 	check.call(home.playable_scene == "residence" and laptop.property_id == home.id
 		and laptop.hostname == world.device.hostname, "world: player residence and laptop")
+	var hostnames := {}
+	for device in data.devices.values():
+		hostnames[device.hostname] = true
+	check.call(world.device.hostname == "gem-0037" and World.new(37).device.hostname == world.device.hostname
+		and Generator.generate(37).devices[world.device.id].hostname == "gem-0037"
+		and hostnames.size() == data.devices.size() and hostnames.has("gem-0037"),
+		"world: deterministic gem hostname and unique hostnames")
 	var matching := true
 	for record in data.records.values():
 		var text := Registry.render(data, record.id)
@@ -146,6 +153,9 @@ static func run(check: Callable):
 	check.call(old.load_slot(SLOT) and old.loaded_version == 1 and old.world_seed == 37
 		and old.seconds == 100000.5 and old.device.cwd == "/home/ash/notes" and old.location == Vector3(1,0,1),
 		"migration: player state kept")
+	check.call(old.device.hostname == "gem-0037" and old.registry.devices[old.device.id].hostname == "gem-0037"
+		and old.command("hostname") == "gem-0037" and old.computer().nodes["/etc/hostname"].text == "gem-0037",
+		"migration: legacy hostname updated to gem")
 	check.call(JSON.stringify(old.registry) == first, "migration: world built from saved seed")
 	check.call(FileAccess.get_file_as_string(SLOT) == legacy, "migration: loading does not write")
 	check.call(old.save_slot(SLOT) and old.save_slot(SLOT) and FileAccess.get_file_as_string(SLOT + ".v1.bak") == legacy,

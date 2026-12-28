@@ -2,6 +2,7 @@
 Record implemented changes separately from proposals. Dates and version numbers describe documented milestones, not unverified releases.
 
 ## Unreleased
+- Renamed the desktop operating system from Reed OS to GemOS, including the generated `gem-` laptop hostname prefix; legacy `reed-` saves migrate on load.
 - Added tabs to Editor and Terminal. Closing Terminal stops its jobs. Jobs run in the background when you leave the desktop.
 ### Wireless redesign
 - Fixed the survey network filter, clarified AP versus station signal labels, made live controls visible above the table, and added in-game wireless field notes in Documents.

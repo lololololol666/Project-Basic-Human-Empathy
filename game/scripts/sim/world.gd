@@ -31,7 +31,7 @@ var loaded_version := 0
 func _init(key: int):
 	world_seed = key
 	identity = {"id":"operator-%d" % key, "name":"ash"}
-	device = {"id":"machine-%d" % key, "hostname":"reed-%04d" % (key % 10000),
+	device = {"id":"machine-%d" % key, "hostname":"gem-%04d" % (key % 10000),
 		"tier":1, "cwd":HOME_DIR}
 ## Generates the world once. Loading a save replaces it and never regenerates.
 func ensure_world(population := Generator.DEFAULT_POPULATION) -> bool:
@@ -160,6 +160,48 @@ func matches(stored: Dictionary) -> bool:
 	var laptop: Dictionary = stored.devices.get(device.id, {})
 	return laptop.get("hostname") == device.hostname and laptop.get("user_id") == identity.id
 
+## Hostname format used by saves written before the GemOS rename.
+func _old_hostname() -> String:
+	return "reed-%04d" % (world_seed % 10000)
+
+static func _upgrade_world_hostname(stored: Variant, id: String, old_hostname: String, new_hostname: String) -> bool:
+	if not stored is Dictionary or not stored.get("devices") is Dictionary:
+		return false
+	var laptop = stored.devices.get(id)
+	if not laptop is Dictionary:
+		return false
+	if laptop.get("hostname") == old_hostname:
+		laptop.hostname = new_hostname
+	return true
+
+static func _upgrade_computer_hostname(states: Dictionary, id: String, old_hostname: String, new_hostname: String):
+	var state = states.get(id)
+	if not state is Dictionary or not state.get("nodes") is Dictionary:
+		return
+	var nodes: Dictionary = state.nodes
+	var host = nodes.get("/etc/hostname")
+	if host is Dictionary and host.get("text") == old_hostname:
+		host.text = new_hostname
+	var boot = nodes.get("/var/log/boot")
+	if boot is Dictionary and boot.get("text") is String:
+		boot.text = boot.text.replace("Reed OS 1.0", Computer.OS_NAME).replace(old_hostname, new_hostname)
+
+static func _upgrade_network_hostname(saved: Variant, old_hostname: String, new_hostname: String):
+	if not saved is Dictionary:
+		return
+	var seen = saved.get("seen")
+	if seen is Dictionary:
+		for entry in seen.values():
+			if entry is Dictionary and entry.get("host") == old_hostname:
+				entry.host = new_hostname
+	var fabric = saved.get("fabric")
+	if fabric is Dictionary and fabric.get("names") is Dictionary:
+		var names: Dictionary = fabric.names
+		for key in names.keys():
+			if key is String and key.ends_with("/" + old_hostname):
+				names[key.left(key.length() - old_hostname.length()) + new_hostname] = names[key]
+				names.erase(key)
+
 func load_slot(path := SLOT) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file or file.get_length() > MAX_SAVE_BYTES:
@@ -192,10 +234,14 @@ func load_slot(path := SLOT) -> bool:
 	if not laptop is Dictionary or not laptop.get("cwd") is String:
 		return false
 	var candidate = get_script().new(int(key))
+	var old_hostname: String = candidate._old_hostname()
+	var legacy: bool = laptop.get("hostname") == old_hostname
 	if not numeric(laptop.get("tier")) or laptop.tier != 1:
 		return false
 	laptop.tier = 1
 	candidate.device.cwd = laptop.cwd
+	if legacy:
+		laptop.hostname = candidate.device.hostname
 	var player = data.get("player")
 	if laptop != candidate.device or not player is Dictionary or player != candidate.identity:
 		return false
@@ -207,7 +253,11 @@ func load_slot(path := SLOT) -> bool:
 		loaded = candidate.registry
 	else:
 		var stored = _whole(data.get("world"))
-		if not Validator.validate(stored).is_empty() or not candidate.matches(stored):
+		if not stored is Dictionary or not Validator.validate(stored).is_empty():
+			return false
+		if legacy and not _upgrade_world_hostname(stored, laptop.id, old_hostname, candidate.device.hostname):
+			return false
+		if not candidate.matches(stored):
 			return false
 		loaded = stored
 	candidate.registry = loaded
@@ -217,6 +267,8 @@ func load_slot(path := SLOT) -> bool:
 	candidate.network.now = elapsed
 	if data.version>=5:
 		var saved_net = _whole(data.get("network"))
+		if legacy:
+			_upgrade_network_hostname(saved_net, old_hostname, candidate.device.hostname)
 		if data.version==5 and saved_net is Dictionary and not saved_net.has("wifi"):
 			saved_net.wifi = candidate.network.wifi.snapshot()
 		if not candidate.network.restore(saved_net,data.version==5):
@@ -234,6 +286,8 @@ func load_slot(path := SLOT) -> bool:
 			if not pc or not states[id] is Dictionary or not states[id].get("nodes") is Dictionary:
 				return false
 			_whole(states[id].nodes)
+			if legacy and id == laptop.id:
+				_upgrade_computer_hostname(states, laptop.id, old_hostname, candidate.device.hostname)
 			if not pc.restore(states[id]):
 				return false
 	elif data.has("computers"):

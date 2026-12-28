@@ -195,6 +195,8 @@ static func run(check: Callable, tree: SceneTree, game: Node):
 	check.call(old.load_slot(SLOT) and old.loaded_version == 2 and old.area == "residence"
 		and old.location == Vector3(1, 0, 1) and old.device.cwd == "/home/ash/notes"
 		and old.registry.relationships[0].trust == 99, "migration: version 2 state and world kept")
+	check.call(old.device.hostname == "gem-0037" and old.registry.devices[old.device.id].hostname == "gem-0037"
+		and old.command("hostname") == "gem-0037", "migration: version 2 legacy hostname updated to gem")
 	check.call(old.save_slot(SLOT) and old.save_slot(SLOT)
 		and FileAccess.get_file_as_string(SLOT + ".v2.bak") == legacy, "migration: original v2 save retained")
 	_clean()
