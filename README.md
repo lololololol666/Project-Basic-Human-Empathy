@@ -53,7 +53,3 @@ flatpak run org.godotengine.Godot --path game
 ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣝⠻⣷⣿⣿⣶⣯⣭⣭⣭⣭⣾⣿⡿⣣⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿
 ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣦⡝⢿⣿⢿⣫⣶⣶⣾⣝⡿⣫⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
 ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣦⣙⡿⠿⠿⠿⢟⣫⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
-
-## License
-
-PBHE's original project code is licensed under GPL-3.0-or-later (GNU General Public License version 3 or, at your option, any later version). See [LICENSE](LICENSE). Previously released Apache-2.0 versions retain their original permissions; the [Apache 2.0 license text](LICENSES/Apache-2.0.txt) is preserved. Third-party materials retain their applicable licenses and notices. External software used as a design reference is not thereby incorporated or relicensed.
