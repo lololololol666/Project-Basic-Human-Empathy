@@ -207,9 +207,9 @@ func deliver():
 	while not feed.is_empty():
 		for part in str(feed.pop_front()).split("\n"):
 			var tint := TEXT
-			if part.contains("NOT FOUND") or part.contains("failed"):
+			if part.contains("NOT FOUND") or part.contains("failed") or part.contains("missed"):
 				tint = Palette.RED
-			elif part.contains("KEY FOUND") or part.contains("handshake"):
+			elif part.contains("KEY FOUND") or part.contains("handshake") or part.contains("Access echo"):
 				tint = Palette.GREEN
 			put(part+"\n",tint)
 
@@ -228,9 +228,19 @@ func close_live():
 
 func draw_live():
 	var net = desk.pc.network
-	var text: String = net.wifi.tools.screen(net,live)
+	var tools = net.wifi.tools
+	var text: String = tools.screen(net,live)
 	scan.clear()
-	scan.add_text(" Ctrl+C  Stop     Ctrl+Z  Keep running and return to shell\n\n"+text)
+	var header := " Ctrl+C  Stop     Ctrl+Z  Keep running and return to shell\n"
+	if not tools.feed.is_empty():
+		var lines := PackedStringArray()
+		for line in str(tools.feed.back()).split("\n",false):
+			if line.strip_edges()!="":
+				lines.append(line)
+		if lines.size()>6:
+			lines = lines.slice(lines.size()-6)
+		header += "\n Latest notice:\n "+"\n ".join(lines)+"\n"
+	scan.add_text(header+"\n"+text)
 
 func pulse():
 	if not is_visible_in_tree():

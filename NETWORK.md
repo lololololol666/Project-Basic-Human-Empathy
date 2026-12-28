@@ -2,20 +2,22 @@
 
 New games start offline. The wireless tools imitate a fictional Reed wireless console but are written from scratch in GDScript: they read and write game state and virtual files only.
 
+For the canonical beginner walkthrough, use `man wifi` in Terminal.
+
 ```
 airmon-ng start wlan0                              # monitor mode; Wi-Fi drops
 airodump-ng wlan0mon                               # find a network (Ctrl+C to stop)
 airodump-ng --bssid AP -c CH -w cap wlan0mon &     # record it in the background
 aireplay-ng --deauth 5 -a AP -c STATION wlan0mon   # make one device reconnect
-aircrack-ng -w /usr/share/wordlists/NAME.txt cap-01.cap
+aircrack-ng -w /usr/share/wordlists/universal.txt cap-01.cap
 airmon-ng stop wlan0mon                            # then join with Network Manager
 ```
 
 - Each home's stations are its residents' phones (present when they are home, asleep when they sleep) and computers left online. A device arriving home also produces a handshake.
-- A handshake needs the capture running on the network's channel and a strong enough signal. Sleeping phones ignore a reconnect pulse.
-- Word lists are virtual files; you can write your own. Some passphrases are in none of them. Network names hint at the right list.
-- Capture files stay in the filesystem and can be analysed later. Editing them cannot grant a key.
-- `jobs`, `fg`, `kill %N`, `&`, Ctrl+Z and Ctrl+C manage live tools. `man NAME` or `NAME --help` documents each.
+- A handshake needs the capture running on the network's channel with `-w`, a strong enough signal and an awake station. The live table shows each station's state and whether it can answer a pulse. Sleeping and weak stations do not answer.
+- `/usr/share/wordlists/universal.txt` is the one shipped virtual word list. Some stronger networks use passphrases outside it. You can create custom word lists with one exact candidate per line; editing captures cannot grant a key.
+- A recovered hidden network appears in Network Manager and can be selected normally. Monitor mode disconnects Wi-Fi and blocks Network Manager until you stop it.
+- `jobs`, `fg`, `kill %N`, `&`, Ctrl+Z and Ctrl+C manage live tools. `man wifi` is the complete workflow; `man NAME` or `NAME --help` documents each tool, including failure recovery.
 - Jobs and monitor mode end on reload. Each world has one market, without Wi-Fi.
 - **Start a new game: saves from earlier builds are not supported.**
 

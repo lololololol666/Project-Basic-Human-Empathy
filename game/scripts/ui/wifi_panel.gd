@@ -15,6 +15,7 @@ var feedback: Label
 
 var selected := ""
 var previous := ""
+var signature := ""
 
 static func color(value: String) -> Color:
 	for word in ["Disconnected","Unavailable","Incorrect","failed","No record","No reply","refused","Timed out","Interrupted"]:
@@ -80,6 +81,7 @@ func setup(manager):
 func refresh():
 	list.clear()
 	var ids: Array = w.available()
+	signature = ",".join(ids)
 	if not ids.has(selected):
 		selected = ids.front() if ids else ""
 		password.text = w.recovered(selected)
@@ -116,7 +118,7 @@ func toggle():
 
 func update():
 	var state: String = w.status(net)
-	if previous!=state+w.joined:
+	if previous!=state+w.joined or signature!=",".join(w.available()):
 		feedback.text = state
 		refresh()
 		return

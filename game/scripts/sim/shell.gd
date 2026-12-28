@@ -6,8 +6,10 @@ const Air = preload("air.gd")
 const COMMANDS = {
 	"ip":["addr|route",1,1,"network"],"ipconfig":["",0,0,"network"],"route":["",0,0,"network"],
 	"ping":["name",1,1,"network"],"nslookup":["name",1,1,"network"],"netstat":["",0,0,"network"],
-	"airmon-ng":["[start|stop interface] [channel]",0,3,"air"], "airodump-ng":["[options] wlan0mon",0,9,"air"],
-	"aireplay-ng":["--deauth N -a AP wlan0mon",0,9,"air"], "aircrack-ng":["[-w list] file.cap",0,7,"air"],
+	"airmon-ng":["[start wlan0 [channel] | stop wlan0mon]",0,3,"air"],
+	"airodump-ng":["[--bssid BSSID] [-c CHANNEL] [-w PREFIX] wlan0mon [&]",0,9,"air"],
+	"aireplay-ng":["--deauth COUNT -a BSSID [-c STATION] wlan0mon",0,9,"air"],
+	"aircrack-ng":["[-w WORDLIST] [-b BSSID] CAPTURE.cap [&]",0,7,"air"],
 	"jobs":["",0,0,"air"], "fg":["[%N]",0,1,"air"], "kill":["%N",1,1,"air"],
 	"netinfo":["",0,0,"network"], "routes":["",0,0,"network"], "resolve":["name",1,1,"network"],
 	"reach":["name",1,1,"network"], "recon":["category",1,1,"network"], "probe":["name",1,1,"network"],
@@ -93,7 +95,10 @@ func run(pc, session: Dictionary, line: String, clock: String) -> String:
 				error = pc.error
 				return error
 		if words.size()<spec[1] or words.size()>spec[2]:
-			error = Net.MANUAL.get(Net.ALIAS.get(op,op),"Unexpected arguments")
+			var usage: String = Net.MANUAL.get(Net.ALIAS.get(op,op),"")
+			if usage=="":
+				usage = Air.MANUAL.get(op,"Unexpected arguments")
+			error = usage
 		else:
 			var result: String = call(spec[3],pc,session,op,words,clock)
 			if report and error=="":
@@ -119,7 +124,7 @@ func air(pc,session,op,args,_clock) -> String:
 
 func info(pc, session, op, args, clock) -> String:
 	match op:
-		"help": return "  ".join(COMMANDS.keys())+"\nUse man COMMAND for usage."
+		"help": return "  ".join(COMMANDS.keys())+"\nWireless workflow: man wifi. Other commands: man COMMAND."
 		"man":
 			if Air.MANUAL.has(args[0]):
 				return Air.MANUAL[args[0]]
