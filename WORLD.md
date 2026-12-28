@@ -121,7 +121,7 @@ hardware is unmeasured.
 
 ## Save version 4
 
-[Reed OS](COMPUTER.md) adds device state while retaining the registry and physical location from version 3.
+[GemOS](COMPUTER.md) adds device state while retaining the registry and physical location from version 3.
 
 ## Save version 6
 

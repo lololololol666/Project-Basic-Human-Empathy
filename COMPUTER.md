@@ -1,8 +1,8 @@
-# Reed OS • Phase 2.3A–2.3B
+# GemOS • Phase 2.3A–2.3B
 
 ## Try it
 
-Aim at the laptop and press **E**. Click a desktop shortcut or open **Reed**
+Aim at the laptop and press **E**. Click a desktop shortcut or open **GemOS**
 on the bottom panel. Select **Terminal** and start typing.
 
 ```sh
@@ -64,7 +64,9 @@ These are provisional speeds.
 ## Simulation and storage
 
 World.computer(id) materializes a session on first access using the saved
-registry device and its assigned account. Only the local laptop reaches
+registry device and its assigned account. The player laptop hostname is
+generated deterministically as `gem-NNNN` from the world seed; saves with the
+earlier `reed-` prefix upgrade on load. Only the local laptop reaches
 the desktop. Each session owns a separate path dictionary, history, process
 table and shell. NPC profiles use registry people, departments and organizations.
 The current generator assigns one account per device. No login switching yet.

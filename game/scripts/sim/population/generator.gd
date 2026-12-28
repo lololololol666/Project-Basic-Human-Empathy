@@ -272,7 +272,7 @@ func _device(hostname: String, category: String, owner: String, user: String,
 func _devices():
 	var player: String = _data.meta.player_id
 	var laptop := "machine-%d" % _seed
-	_data.devices[laptop] = {"id": laptop, "hostname": "reed-%04d" % (_seed % 10000),
+	_data.devices[laptop] = {"id": laptop, "hostname": "gem-%04d" % (_seed % 10000),
 		"category": "laptop", "owner_id": player, "user_id": player,
 		"property_id": _data.people[player].residence_id, "hardware": "basic", "status": "online"}
 	var number := 0

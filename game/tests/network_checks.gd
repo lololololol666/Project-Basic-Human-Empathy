@@ -278,6 +278,26 @@ static func run(check: Callable):
 			"session": net.open = [["missing",target,service]]
 		write(broken)
 		check.call(not copy.load_slot(SLOT) and JSON.stringify(copy.snapshot())==held,"network: atomic rejection "+kind)
+	var old_host := good.duplicate(true)
+	var local_token: String = n.interfaces[src].address
+	old_host.network.seen[local_token] = {"at":int(n.now),"state":"reachable","source":"reach","services":[],
+		"ip":n.wifi.address(n,local_token),"host":"reed-0037","category":"Local device"}
+	old_host.device.hostname = "reed-0037"
+	old_host.world.devices[old_host.device.id].hostname = "reed-0037"
+	old_host.computers[old_host.device.id].nodes["/etc/hostname"].text = "reed-0037"
+	old_host.computers[old_host.device.id].nodes["/var/log/boot"].text = "Reed OS 1.0 • reed-0037"
+	for key in old_host.network.fabric.names.keys():
+		if key.ends_with("/gem-0037"):
+			old_host.network.fabric.names[key.left(key.length()-"gem-0037".length())+"reed-0037"] = old_host.network.fabric.names[key]
+			old_host.network.fabric.names.erase(key)
+	write(old_host)
+	check.call(copy.load_slot(SLOT) and copy.device.hostname=="gem-0037"
+		and copy.registry.devices[copy.device.id].hostname=="gem-0037"
+		and copy.command("hostname")=="gem-0037"
+		and copy.command("hosts").contains("gem-0037") and not copy.command("hosts").contains("reed-0037")
+		and copy.computer().nodes["/etc/hostname"].text=="gem-0037"
+		and copy.computer().nodes["/var/log/boot"].text=="GemOS 1.0 • gem-0037"
+		and copy.network.blueprint()==n.blueprint(),"v6 legacy hostname migrated")
 	var legacy := good.duplicate(true)
 	legacy.version = 5
 	legacy.network.open = []
