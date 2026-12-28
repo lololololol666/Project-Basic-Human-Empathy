@@ -96,7 +96,17 @@ Phase 2 gate: playable offline vertical slice connecting discovery, fictional ac
 - Security tools and recovery choices must have real in-game effects without revealing hidden compromise automatically.
 - Economic progression through better tools, devices, housing and options rather than arbitrary rank gates.
 
-Gate: several meaningful approaches to objectives, useful information and tools, tested permissions and progression, coherent persistent state, accessible documentation and no real network or host access.
+### 3.5: player networking and relay infrastructure (provisional)
+- Give the player a simulated router and gateway they can configure and operate: local network membership, device addressing, port forwarding, access rules, service exposure, diagnostics, power and uptime constraints. All protocols, devices and traffic remain fictional engine state.
+- Allow player-owned infrastructure to host game-state services and relays, including fictional command-and-control (C2) servers, reverse-session handlers, remote administration toolkits and forwarding or tunneling chains. These are simulated equivalents confined to the game, never real network tools, host shells, malware, target scanning or endpoints.
+- Provide routers, relays, storage, power, bandwidth and software through in-game vendors, rewards or assembly, with meaningful tradeoffs in capability, reliability, cost, visibility and maintenance.
+- Make remote sessions and relay chains persistent world state: reachability, credentials, device power, service availability and simulated time determine whether links work. Interruptions and failures produce observable diagnostics and recovery options rather than silent success.
+- Integrate infrastructure with the knowledge and evidence model: logs, connection records, purchases, configuration history, physical ownership and simulated traffic create evidence and potential attribution. Reusing infrastructure links operations, while exposing services creates attack surface.
+- Tie player networking directly to OPSEC and consequences: poorly secured routers, relays and remote tools can be discovered, compromised or traced through permitted observations. Adversaries act from acquired evidence, access and resources, never hidden omniscience. Compromise may expose credentials, files, money, location patterns or intelligence; recovery may require reconfiguration, replacement, relocation or fictional identity repair.
+- Keep player networking interoperable with accounts and authentication (2.3D), device and process simulation (3.1), access tools (3.2), the underground market (3.4) and Phase 4 investigation and OPSEC rules.
+- Manuals and feedback should explain prerequisites, failure causes, security tradeoffs and recovery without automatically solving objectives or revealing hidden compromise.
+
+Gate: several meaningful approaches to objectives, useful information and tools, tested permissions and progression, coherent persistent state, accessible documentation, tested player-owned networking boundaries and no real network or host access.
 
 ## Phase 4: adversaries, OPSEC and consequences
 
@@ -122,6 +132,7 @@ Gate: several meaningful approaches to objectives, useful information and tools,
 - Different factions have different knowledge, capabilities and willingness to share information.
 - Simulated counter-compromise can affect player devices, accounts, money and acquired intelligence; symptoms must be observable rather than magically announced.
 - Recovery consumes time, money and opportunities. Relocation, replacement equipment and fictional identity replacement are possible costly recovery systems, not universal resets.
+- Player-owned network infrastructure, relays and remote tools are part of OPSEC: configuration, reuse and exposed services generate evidence and can become avenues for simulated counter-compromise.
 - No guaranteed immunity, arbitrary punishment or real-world operational evasion procedures.
 
 ### 4.4: legal and criminal consequences
@@ -201,4 +212,4 @@ Computer depth comes before large physical expansion. Build small integrated sli
 
 Immediate sequence: finish wireless usability refinement, then design and implement Phase 2.3D. Later milestone ordering may change with documented rationale and owner approval.
 
-Open decisions include final wireless recovery design, map scale and layout, cabin details, economy balance, device specifications, combat mechanics, legal outcomes, difficulty, time acceleration, offline progression, content intensity and optional AI provider. These are ambitions and design questions, not permission to silently expand an implementation task.
+Open decisions include final wireless recovery design, player networking and relay-system scope, map scale and layout, cabin details, economy balance, device specifications, combat mechanics, legal outcomes, difficulty, time acceleration, offline progression, content intensity and optional AI provider. These are ambitions and design questions, not permission to silently expand an implementation task.
